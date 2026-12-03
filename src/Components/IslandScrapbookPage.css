@@ -1,0 +1,385 @@
+.scrapbook-page {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 25px clamp(14px, 3vw, 42px) 42px;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(245, 220, 218, 0.48), transparent 34%),
+    #f6f1ed;
+}
+
+.scrapbook-content {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.scrapbook-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(22px, 4vw, 38px);
+  background:
+    radial-gradient(circle at 88% 12%, rgba(238, 215, 222, 0.55), transparent 26%),
+    linear-gradient(120deg, #fffdf8, #f8f2ed);
+  border: 1px solid #ece1dc;
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(90, 72, 65, 0.05);
+}
+
+.scrapbook-hero-copy {
+  max-width: 700px;
+}
+
+.scrapbook-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #947a84;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.scrapbook-hero h1 {
+  margin: 12px 0 9px;
+  color: #4a4545;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(27px, 3.2vw, 39px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.scrapbook-hero p {
+  max-width: 640px;
+  margin: 0;
+  color: #827a75;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.scrapbook-upload-area {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  min-width: max-content;
+}
+
+.scrapbook-upload-area > span {
+  color: #918781;
+  font-size: 10px;
+}
+
+.scrapbook-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.scrapbook-upload-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  color: #6f5c64;
+  background: #f3e5e8;
+  border: 1px solid #ead5dc;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.scrapbook-upload-button:hover:not(:disabled) {
+  background: #eedbe1;
+  border-color: #e2c6d0;
+  transform: translateY(-1px);
+}
+
+.scrapbook-upload-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.scrapbook-upload-button:focus-visible,
+.scrapbook-remove:focus-visible,
+.scrapbook-caption-field input:focus-visible,
+.scrapbook-caption-field textarea:focus-visible {
+  outline: 2px solid #b78e9d;
+  outline-offset: 2px;
+}
+
+.scrapbook-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 21px 0 13px;
+}
+
+.scrapbook-toolbar h2 {
+  margin: 0;
+  color: #595150;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.scrapbook-toolbar p {
+  margin: 4px 0 0;
+  color: #928782;
+  font-size: 11px;
+}
+
+.scrapbook-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  color: #68795e;
+  background: #edf2e8;
+  border: 1px solid #dfe8d7;
+  border-radius: 18px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.scrapbook-save-status-error {
+  color: #9c5e51;
+  background: #fbefeb;
+  border-color: #f0d9d2;
+}
+
+.scrapbook-error {
+  margin: 0 0 13px;
+  padding: 11px 14px;
+  color: #8f5148;
+  background: #fff3ef;
+  border: 1px solid #f0d7d0;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.scrapbook-empty {
+  display: grid;
+  min-height: 280px;
+  justify-items: center;
+  align-content: center;
+  gap: 11px;
+  padding: 30px;
+  color: #947e83;
+  text-align: center;
+  background: rgba(255, 253, 248, 0.76);
+  border: 1px dashed #e6d7d4;
+  border-radius: 16px;
+}
+
+.scrapbook-empty-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  color: #a37f8b;
+  background: #f5e7e9;
+  border-radius: 50%;
+}
+
+.scrapbook-empty h2 {
+  margin: 2px 0 0;
+  color: #5d5354;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.scrapbook-empty p {
+  max-width: 420px;
+  margin: 0;
+  color: #897f7a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.scrapbook-empty-button {
+  margin-top: 5px;
+}
+
+.scrapbook-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
+  gap: 19px;
+  padding: 3px 2px 12px;
+}
+
+.scrapbook-card {
+  min-width: 0;
+  padding: 11px;
+  background: #fffdf9;
+  border: 1px solid #eae2dc;
+  border-radius: 13px;
+  box-shadow: 0 5px 16px rgba(89, 73, 65, 0.055);
+  transition:
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.scrapbook-card:nth-child(4n + 1) {
+  transform: rotate(-0.45deg);
+}
+
+.scrapbook-card:nth-child(4n + 3) {
+  transform: rotate(0.45deg);
+}
+
+.scrapbook-card:hover {
+  z-index: 1;
+  box-shadow: 0 9px 22px rgba(89, 73, 65, 0.11);
+  transform: translateY(-2px) rotate(0);
+}
+
+.scrapbook-photo {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #f0e8e4;
+  border: 1px solid #eee6e0;
+  border-radius: 9px;
+}
+
+.scrapbook-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.scrapbook-image-loading {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(100deg, #f2e9e5 25%, #f8f1ed 45%, #f2e9e5 65%);
+  background-size: 300% 100%;
+  animation: scrapbook-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes scrapbook-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.scrapbook-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  color: #8c6b70;
+  background: rgba(255, 251, 247, 0.94);
+  border: 1px solid rgba(238, 221, 218, 0.95);
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0.88;
+}
+
+.scrapbook-remove:hover {
+  color: #95544e;
+  background: #fff4f0;
+}
+
+.scrapbook-caption {
+  display: grid;
+  gap: 10px;
+  padding: 12px 2px 2px;
+}
+
+.scrapbook-caption-field {
+  display: grid;
+  gap: 5px;
+  color: #81726f;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.scrapbook-caption-field input,
+.scrapbook-caption-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px;
+  color: #574e4d;
+  background: #fffaf6;
+  border: 1px solid #eee6df;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.scrapbook-caption-field input {
+  min-height: 34px;
+}
+
+.scrapbook-caption-field textarea {
+  min-height: 69px;
+  resize: vertical;
+}
+
+.scrapbook-caption-field input::placeholder,
+.scrapbook-caption-field textarea::placeholder {
+  color: #b0a39c;
+}
+
+.scrapbook-date {
+  justify-self: end;
+  color: #a0958f;
+  font-size: 9px;
+}
+
+@media (max-width: 720px) {
+  .scrapbook-page {
+    min-height: auto;
+    overflow: visible;
+    padding: 12px 10px 26px;
+  }
+
+  .scrapbook-hero {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+    padding: 19px;
+  }
+
+  .scrapbook-upload-area {
+    justify-items: start;
+  }
+
+  .scrapbook-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .scrapbook-toolbar h2 {
+    font-size: 18px;
+  }
+
+  .scrapbook-grid {
+    grid-template-columns: 1fr;
+  }
+}
