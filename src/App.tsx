@@ -34,6 +34,7 @@ import IslandLorePage from "./Components/IslandLorePage";
 import IslandScrapbookPage from "./Components/IslandScrapbookPage";
 import ProduceTracker from "./Components/ProduceTracker";
 import VillagerHouseDesigner from "./Components/VillagerHouseDesigner";
+import Feedback from "./Components/Feedback";
 import {
   createEmptyIslandDesign,
   defaultHiddenBeachAngle,
@@ -377,9 +378,17 @@ function getProduceLabel(produceId: ProduceId | undefined) {
 }
 
 function App() {
-  const [activePage, setActivePage] = useState<
-    "designer" | "lore" | "scrapbook"
-  >("designer");
+
+  const [showFeedback, setShowFeedback] =
+    useState(false);
+
+  const [activePage, setActivePage] =
+    useState<
+      "designer" |
+      "lore" |
+      "scrapbook"
+    >("designer");
+
   const [selectedTool, setSelectedTool] = useState<IslandTool>("tree");
   const [selectedTerrainType, setSelectedTerrainType] =
     useState<TerrainType>("river");
@@ -801,6 +810,16 @@ function App() {
                 <span>Scrapbook</span>
               </button>
             )}
+            <button
+              type="button"
+              className="header-action header-action-nav"
+              aria-label="Send feedback"
+              title="Send feedback"
+              onClick={() => setShowFeedback(true)}
+            >
+              <span>💬</span>
+              <span>Feedback</span>
+            </button>
           </nav>
           {activePage === "designer" && (
             <>
@@ -1921,6 +1940,10 @@ function App() {
           </section>
         </div>
       )}
+      <Feedback
+          isOpen={showFeedback}
+          onClose={() => setShowFeedback(false)}
+      />
     </main>
   );
 }
