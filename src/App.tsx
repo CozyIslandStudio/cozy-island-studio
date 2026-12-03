@@ -1414,6 +1414,16 @@ function App() {
               <span>Turnip Exchange</span>
               <ExternalLink size={14} aria-hidden="true" />
             </a>
+                        <a
+              className="community-link"
+              href="https://nookipedia.com/wiki/Main_Page"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Nookipedia (opens in a new tab)"
+            >
+              <span>Nookipedia</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
           </section>
 
           <div className="catalog-footer">
