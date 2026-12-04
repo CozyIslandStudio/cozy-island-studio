@@ -4729,9 +4729,7 @@ export default function IslandCanvas({
                           object.type === "bridge"
                             ? ((constrainedFeature.angle + Math.PI / 2) * 180) /
                               Math.PI
-                            : object.type === "incline"
-                              ? (constrainedFeature.angle * 180) / Math.PI
-                              : undefined;
+                            : undefined;
                         resizeObject(
                           object.id,
                           constrainedFeature.point.x,
@@ -4789,7 +4787,9 @@ export default function IslandCanvas({
                         y,
                         width,
                         height,
-                        object.type === "dock" ? node.rotation() : undefined,
+                        object.type === "dock" || object.type === "incline"
+                          ? node.rotation()
+                          : undefined,
                       );
                     }}
                   >
@@ -5127,31 +5127,35 @@ export default function IslandCanvas({
                         <Rect
                           width={object.width}
                           height={object.height}
-                          fill="#bd8c57"
-                          stroke="#64482f"
-                          strokeWidth={2}
-                          cornerRadius={3}
+                          fill="#817563"
+                          stroke="#5d5549"
+                          strokeWidth={1.5}
+                          cornerRadius={2}
                         />
-                        {Array.from({ length: 7 }, (_, index) => {
-                          const y = (object.height * (index + 1)) / 8;
-                          return (
-                            <Line
-                              key={`incline-plank-${index}`}
-                              points={[4, y, object.width - 4, y]}
-                              stroke="#805b39"
-                              strokeWidth={1.5}
-                              listening={false}
-                            />
-                          );
-                        })}
-                        {[4, object.width - 4].map((x) => (
+                        {Array.from({ length: 5 }, (_, index) => (
+                          <Rect
+                            key={`incline-step-${index}`}
+                            x={object.width * 0.13}
+                            y={object.height * (0.06 + index * 0.176)}
+                            width={object.width * 0.74}
+                            height={object.height * 0.15}
+                            fill={index % 2 === 0 ? "#d9ccb2" : "#cbbca1"}
+                            stroke="#a3947b"
+                            strokeWidth={0.8}
+                          />
+                        ))}
+                        {[0.08, 0.92].map((fraction) => (
                           <Line
-                            key={`incline-rail-${x}`}
-                            points={[x, 0, x, object.height]}
-                            stroke="#5d422c"
-                            strokeWidth={3}
+                            key={`incline-side-${fraction}`}
+                            points={[
+                              object.width * fraction,
+                              object.height * 0.04,
+                              object.width * fraction,
+                              object.height * 0.96,
+                            ]}
+                            stroke="#b1a28b"
+                            strokeWidth={1.5}
                             lineCap="round"
-                            listening={false}
                           />
                         ))}
                       </Group>
@@ -5486,7 +5490,8 @@ export default function IslandCanvas({
                 visible={selectedTool === "select"}
                 rotateEnabled={objects.some(
                   (object) =>
-                    object.id === selectedObjectId && object.type === "dock",
+                    object.id === selectedObjectId &&
+                    (object.type === "dock" || object.type === "incline"),
                 )}
                 flipEnabled={false}
                 keepRatio

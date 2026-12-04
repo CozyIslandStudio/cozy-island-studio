@@ -171,7 +171,7 @@ const objectToolOptions: {
     toolLabel: "Incline",
     pluralLabel: "Inclines",
     Icon: Mountain,
-    description: "Place a wooden incline across a cliff edge",
+    description: "Place a stone staircase across a cliff edge",
   },
   {
     id: "rock",
@@ -1042,7 +1042,7 @@ function App() {
                             : selectedTool === "bridge"
                               ? "Click a river to place a wooden bridge across the channel."
                               : selectedTool === "incline"
-                                ? "Draw a low or high cliff, then place an incline across its edge."
+                                ? "Place an incline across a cliff edge; select it to rotate or resize."
                             : selectedTool === "rock"
                               ? "Choose a rock size, then click anywhere on the island to place it."
                           : "Choose a tool, then click anywhere on the island to place it."}
@@ -1743,7 +1743,7 @@ function App() {
                   </strong>
                 </div>
               )}
-              {selectedObject.type === "dock" && (
+              {(selectedObject.type === "dock" || selectedObject.type === "incline") && (
                 <div className="detail-row">
                   <span>Rotation</span>
                   <strong>{Math.round(selectedObject.rotation ?? 0)}°</strong>
@@ -1881,8 +1881,8 @@ function App() {
                 Tip: press <kbd>Delete</kbd> to remove
               </p>
               <p className="resize-hint">
-                {selectedObject.type === "dock"
-                  ? "Choose Select; drag the handle above the dock to rotate, or a corner to resize"
+                {selectedObject.type === "dock" || selectedObject.type === "incline"
+                  ? "Choose Select; drag the rotation handle, or a corner to resize"
                   : "Choose Select, then drag a corner handle to resize"}
               </p>
             </div>
