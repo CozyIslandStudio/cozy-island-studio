@@ -248,12 +248,7 @@ const buildingTools: {
   },
 ];
 
-const tools: {
-  id: IslandTool;
-  label: string;
-  Icon: typeof MousePointer2;
-  description: string;
-}[] = [
+const tools = ([
   {
     id: "select",
     label: "Select",
@@ -296,7 +291,16 @@ const tools: {
     Icon: Scaling,
     description: "Stretch and reshape the island outline",
   },
-];
+] satisfies {
+  id: IslandTool;
+  label: string;
+  Icon: typeof MousePointer2;
+  description: string;
+}[]).sort((a, b) => {
+  const aOrder = a.id === "select" ? 0 : a.id === "eraser" ? 1 : 2;
+  const bOrder = b.id === "select" ? 0 : b.id === "eraser" ? 1 : 2;
+  return aOrder - bOrder || a.label.localeCompare(b.label);
+});
 
 const terrainTools: {
   id: TerrainType;
