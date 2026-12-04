@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import {
   Anchor,
   ArrowLeft,
+  ArrowRight,
   ArrowDown,
   BookOpen,
   Building2,
@@ -13,6 +14,7 @@ import {
   House,
   Images,
   Landmark,
+  Map,
   Mountain,
   MousePointer2,
   Plus,
@@ -63,6 +65,7 @@ import {
   loadSavedIslandVersions,
   persistSavedIslandVersions,
 } from "./Store/islandVersionStorage";
+import { readSavedIslandName } from "./Store/islandLoreStorage";
 import {
   getObjectPlacementLimit,
   objectPlacementLimits,
@@ -377,17 +380,68 @@ function getProduceLabel(produceId: ProduceId | undefined) {
   );
 }
 
+type StudioPage = "home" | "designer" | "lore" | "scrapbook";
+
+function LandingPage({
+  islandName,
+  onNavigate,
+}: {
+  islandName: string;
+  onNavigate: (page: StudioPage) => void;
+}) {
+  const [nameState] = useState(() => {
+    try {
+      return { name: readSavedIslandName() ?? islandName, error: null };
+    } catch (error) {
+      return {
+        name: "Island name unavailable",
+        error: `Island name could not be loaded: ${error instanceof Error ? error.message : "device storage is unavailable."}`,
+      };
+    }
+  });
+
+  const destinations = [
+    { page: "designer", label: "Island Designer", Icon: Map },
+    { page: "lore", label: "Island Handbook", Icon: BookOpen },
+    { page: "scrapbook", label: "Scrapbook", Icon: Images },
+  ] as const;
+
+  return (
+    <div className="landing-page">
+      <div className="landing-content">
+        <h1>{nameState.name}</h1>
+        {nameState.error && (
+          <p className="landing-error" role="alert">
+            {nameState.error}
+          </p>
+        )}
+        <nav className="landing-navigation" aria-label="Choose a page">
+          {destinations.map(({ page, label, Icon }) => (
+            <button
+              key={page}
+              type="button"
+              className="landing-destination"
+              onClick={() => onNavigate(page)}
+            >
+              <span className="landing-destination-icon">
+                <Icon size={22} />
+              </span>
+              <span>{label}</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
 function App() {
 
   const [showFeedback, setShowFeedback] =
     useState(false);
 
-  const [activePage, setActivePage] =
-    useState<
-      "designer" |
-      "lore" |
-      "scrapbook"
-    >("designer");
+  const [activePage, setActivePage] = useState<StudioPage>("home");
 
   const [selectedTool, setSelectedTool] = useState<IslandTool>("tree");
   const [selectedTerrainType, setSelectedTerrainType] =
@@ -715,6 +769,8 @@ function App() {
         return;
       }
 
+      if (activePage !== "designer") return;
+
       const target = event.target;
       const isEditingText =
         target instanceof HTMLInputElement ||
@@ -745,12 +801,18 @@ function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [dialogMode, removeObject, selectedObjectId, undo]);
+  }, [activePage, dialogMode, removeObject, selectedObjectId, undo]);
 
   return (
     <main className="app-shell">
+      {activePage !== "home" && (
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Cozy Island Studio home">
+        <button
+          type="button"
+          className="brand"
+          aria-label="Cozy Island Studio home"
+          onClick={() => setActivePage("home")}
+        >
           <span className="brand-mark" aria-hidden="true">
             <TreePine size={22} />
           </span>
@@ -758,7 +820,7 @@ function App() {
             <strong>Cozy Island Studio</strong>
             <small>Make room for daydreams</small>
           </span>
-        </a>
+        </button>
         <div className="project-name">
           <span className="project-dot" />
           <span className="project-title" title={currentIslandName}>
@@ -790,12 +852,12 @@ function App() {
               <button
                 type="button"
                 className="header-action header-action-nav"
-                aria-label="Open island lore"
-                title="Open island lore"
+                aria-label="Open island handbook"
+                title="Open island handbook"
                 onClick={() => setActivePage("lore")}
               >
                 <BookOpen size={15} />
-                <span>Island lore</span>
+                <span>Island Handbook</span>
               </button>
             )}
             {activePage !== "scrapbook" && (
@@ -884,8 +946,11 @@ function App() {
           </span>
         </div>
       </header>
+      )}
 
-      {activePage === "designer" ? (
+      {activePage === "home" ? (
+        <LandingPage islandName={currentIslandName} onNavigate={setActivePage} />
+      ) : activePage === "designer" ? (
       <div className="workspace">
         <aside className="panel catalog-panel" aria-label="Object catalog">
           <div className="panel-heading">

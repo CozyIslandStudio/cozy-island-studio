@@ -112,6 +112,113 @@
   font-size: 12px;
 }
 
+.lore-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.lore-category-card {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  color: #596356;
+  background: #fffefa;
+  border: 1px solid #e7e9df;
+  border-radius: 15px;
+  box-shadow: 0 5px 18px rgba(67, 78, 60, 0.035);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+.lore-category-card:hover {
+  background: #fafcf6;
+  border-color: #cbd9c1;
+}
+
+.lore-category-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  color: #67805f;
+  background: #edf2e7;
+  border-radius: 11px;
+}
+
+.lore-category-copy {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lore-category-copy strong,
+.lore-category-heading h2 {
+  color: #424b40;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.lore-category-copy > span,
+.lore-category-heading p {
+  color: #737d70;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lore-category-copy small {
+  color: #899184;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.lore-category-arrow {
+  flex: 0 0 auto;
+  color: #8b9b80;
+}
+
+.lore-category-heading {
+  margin: 18px 0 0;
+}
+
+.lore-category-heading h2 {
+  margin: 15px 0 4px;
+  font-size: 22px;
+}
+
+.lore-category-heading p {
+  margin: 0;
+}
+
+.lore-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  color: #61795a;
+  background: #eef3e8;
+  border: 1px solid #e0e9d8;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lore-back-button:hover {
+  background: #e5eddd;
+}
+
 .lore-section-nav {
   position: sticky;
   z-index: 2;
@@ -147,6 +254,8 @@
   border-color: #dce6d5;
 }
 
+.lore-category-card:focus-visible,
+.lore-back-button:focus-visible,
 .lore-section-nav button:focus-visible,
 .lore-add-button:focus-visible,
 .lore-remove-button:focus-visible,
@@ -195,6 +304,10 @@
 
 .lore-card-wide {
   grid-column: 1 / -1;
+}
+
+.lore-cover-image {
+  margin-top: 16px;
 }
 
 .lore-card-heading {
@@ -633,6 +746,10 @@
 }
 
 @media (max-width: 860px) {
+  .lore-category-grid {
+    grid-template-columns: 1fr;
+  }
+
   .lore-section-grid {
     grid-template-columns: 1fr;
   }

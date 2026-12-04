@@ -1,6 +1,18 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
-import { BookOpen, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ImagePlus,
+  Map,
+  Palette,
+  Plus,
+  Save,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { islandLoreStorageKey } from "../Store/islandLoreStorage";
 import "./IslandLorePage.css";
 
 type StoryEntry = {
@@ -118,7 +130,7 @@ type LegacyIslandLoreV2 = Omit<
   schemaVersion: 2;
 };
 
-const storageKey = "cozy-island-studio.island-lore.v1";
+const storageKey = islandLoreStorageKey;
 const loreImageDatabaseName = "cozy-island-studio-island-lore-image";
 const loreImageObjectStoreName = "images";
 const loreImageId = "island-image";
@@ -186,21 +198,45 @@ const aestheticOptions = [
   "Academic museum town",
 ];
 
-const loreSections = [
-  { id: "lore-basics", label: "Island basics" },
-  { id: "lore-geography", label: "Geography" },
-  { id: "lore-history", label: "History" },
-  { id: "lore-government", label: "Leadership" },
-  { id: "lore-officials", label: "Officials & NPCs" },
-  { id: "lore-villagers", label: "Villagers" },
-  { id: "lore-businesses", label: "Businesses" },
-  { id: "lore-culture", label: "Culture" },
-  { id: "lore-factions", label: "Factions" },
-  { id: "lore-mysteries", label: "Mysteries" },
-  { id: "lore-timeline", label: "Timeline" },
-  { id: "lore-future", label: "Future plans" },
-  { id: "lore-aesthetic", label: "Aesthetic" },
-  { id: "lore-inspiration", label: "Palette & inspiration" },
+type LoreCategoryId = "information" | "characters" | "design";
+type LoreView = "home" | LoreCategoryId;
+
+const loreCategories = [
+  {
+    id: "information",
+    title: "Island Information",
+    description: "Explore your island's places, history, and community.",
+    icon: Map,
+  },
+  {
+    id: "characters",
+    title: "Island Characters",
+    description: "Meet the people and personalities who bring your island to life.",
+    icon: Users,
+  },
+  {
+    id: "design",
+    title: "Island Design",
+    description: "Gather your plans, aesthetic, colors, and inspiration.",
+    icon: Palette,
+  },
+] as const;
+
+const loreSections: { id: string; label: string; category: LoreCategoryId }[] = [
+  { id: "lore-basics", label: "Island basics", category: "information" },
+  { id: "lore-geography", label: "Geography", category: "information" },
+  { id: "lore-history", label: "History", category: "information" },
+  { id: "lore-government", label: "Leadership", category: "characters" },
+  { id: "lore-officials", label: "Officials & NPCs", category: "characters" },
+  { id: "lore-villagers", label: "Villagers", category: "characters" },
+  { id: "lore-businesses", label: "Businesses", category: "information" },
+  { id: "lore-culture", label: "Culture", category: "information" },
+  { id: "lore-factions", label: "Factions", category: "information" },
+  { id: "lore-mysteries", label: "Mysteries", category: "information" },
+  { id: "lore-timeline", label: "Timeline", category: "information" },
+  { id: "lore-future", label: "Future plans", category: "design" },
+  { id: "lore-aesthetic", label: "Aesthetic", category: "design" },
+  { id: "lore-inspiration", label: "Palette & inspiration", category: "design" },
 ];
 
 function createStoryEntry(): StoryEntry {
@@ -1097,6 +1133,7 @@ function LoreSection({
   title,
   description,
   wide = false,
+  visible = true,
   children,
 }: {
   id: string;
@@ -1104,8 +1141,11 @@ function LoreSection({
   title: string;
   description: string;
   wide?: boolean;
+  visible?: boolean;
   children: ReactNode;
 }) {
+  if (!visible) return null;
+
   return (
     <section
       id={id}
@@ -1763,6 +1803,19 @@ export default function IslandLorePage({
   const [storageError, setStorageError] = useState(initialState.error);
   const [isSaved, setIsSaved] = useState(initialState.isSaved);
   const [isHeaderEditorOpen, setIsHeaderEditorOpen] = useState(false);
+  const [view, setView] = useState<LoreView>("home");
+  const pageRef = useRef<HTMLDivElement>(null);
+  const homeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const categoryHeadingRef = useRef<HTMLHeadingElement>(null);
+  const hasNavigated = useRef(false);
+  const activeCategory = loreCategories.find((category) => category.id === view);
+
+  useEffect(() => {
+    if (!hasNavigated.current) return;
+    const heading =
+      view === "home" ? homeHeadingRef.current : categoryHeadingRef.current;
+    heading?.focus({ preventScroll: true });
+  }, [view]);
 
   const updateLore = (changes: Partial<IslandLore>) => {
     const updatedLore = { ...lore, ...changes };
@@ -1785,8 +1838,15 @@ export default function IslandLorePage({
     });
   };
 
+  const navigateTo = (nextView: LoreView) => {
+    hasNavigated.current = true;
+    setView(nextView);
+    pageRef.current?.scrollTo({ top: 0 });
+    pageRef.current?.scrollIntoView({ block: "start" });
+  };
+
   return (
-    <div className="island-lore-page">
+    <div className="island-lore-page" ref={pageRef}>
       <div className="island-lore-content">
         <header className="lore-hero">
           <div className="lore-hero-copy">
@@ -1794,7 +1854,9 @@ export default function IslandLorePage({
               <BookOpen size={15} />
               {lore.handbookHeader.label}
             </span>
-            <h1>{lore.handbookHeader.title.trim() || "Your Island"}</h1>
+            <h1 ref={homeHeadingRef} tabIndex={-1}>
+              {lore.handbookHeader.title.trim() || "Your Island"}
+            </h1>
             <p>{lore.handbookHeader.description}</p>
             <button
               className="lore-add-button lore-header-customize-button"
@@ -1864,21 +1926,80 @@ export default function IslandLorePage({
 
         {storageError && <p className="lore-storage-error">{storageError}</p>}
 
-        <nav className="lore-section-nav" aria-label="Lore sections">
-          {loreSections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              onClick={() => scrollToSection(section.id)}
+        {view === "home" && (
+          <section className="lore-card lore-cover-image" aria-label="Island image">
+            <LoreImageField />
+          </section>
+        )}
+
+        {view === "home" ? (
+          <nav className="lore-category-grid" aria-label="Island lore categories">
+            {loreCategories.map((category) => {
+              const Icon = category.icon;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  className="lore-category-card"
+                  onClick={() => navigateTo(category.id)}
+                >
+                  <span className="lore-category-icon">
+                    <Icon size={20} />
+                  </span>
+                  <span className="lore-category-copy">
+                    <strong>{category.title}</strong>
+                    <span>{category.description}</span>
+                    <small>
+                      {loreSections
+                        .filter((section) => section.category === category.id)
+                        .map((section) => section.label)
+                        .join(" · ")}
+                    </small>
+                  </span>
+                  <ArrowRight className="lore-category-arrow" size={17} />
+                </button>
+              );
+            })}
+          </nav>
+        ) : activeCategory ? (
+          <>
+            <div className="lore-category-heading">
+              <button
+                type="button"
+                className="lore-back-button"
+                onClick={() => navigateTo("home")}
+              >
+                <ArrowLeft size={15} />
+                Back to Island Lore
+              </button>
+              <h2 ref={categoryHeadingRef} tabIndex={-1}>
+                {activeCategory.title}
+              </h2>
+              <p>{activeCategory.description}</p>
+            </div>
+            <nav
+              className="lore-section-nav"
+              aria-label={`${activeCategory.title} sections`}
             >
-              {section.label}
-            </button>
-          ))}
-        </nav>
+              {loreSections
+                .filter((section) => section.category === view)
+                .map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => scrollToSection(section.id)}
+                  >
+                    {section.label}
+                  </button>
+                ))}
+            </nav>
+          </>
+        ) : null}
 
         <div className="lore-section-grid">
           <LoreSection
             id="lore-basics"
+            visible={view === "home" || view === "information"}
             number="01"
             title="Island basics"
             description="Set the island's identity; the handbook title follows its name until you customize it."
@@ -1918,7 +2039,6 @@ export default function IslandLorePage({
                 rows={3}
                 onChange={(nameOrigin) => updateLore({ nameOrigin })}
               />
-              <LoreImageField />
               <LoreField
                 label="Founding story"
                 value={lore.foundingStory}
@@ -1932,6 +2052,7 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-geography"
+            visible={view === "information"}
             number="02"
             title="Geography and landmarks"
             description="Divide the map into places with purpose, memory, and local character."
@@ -1975,6 +2096,7 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-history"
+            visible={view === "information"}
             number="03"
             title="Island history"
             description="Decide how old the island is, then collect the turning points and stories people still tell."
@@ -2016,7 +2138,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-government"
-            number="04"
+            visible={view === "characters"}
+            number="01"
             title="Government and leadership"
             description="Keep track of the people and groups who guide island life."
           >
@@ -2044,7 +2167,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-officials"
-            number="05"
+            visible={view === "characters"}
+            number="02"
             title="Island Officials & NPC Registry"
             description="Start with the familiar island officials and visitors, then tailor the registry to your island."
             wide
@@ -2057,7 +2181,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-villagers"
-            number="06"
+            visible={view === "characters"}
+            number="03"
             title="Villager registry"
             description="Capture the shared role of island residents and the details of each villager."
             wide
@@ -2105,7 +2230,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-businesses"
-            number="07"
+            visible={view === "information"}
+            number="04"
             title="Businesses and services"
             description="Record the shops, services, and gathering places that keep the island humming."
           >
@@ -2117,7 +2243,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-culture"
-            number="08"
+            visible={view === "information"}
+            number="05"
             title="Culture and traditions"
             description="Capture the celebrations and everyday customs that make the island feel like home."
           >
@@ -2141,7 +2268,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-factions"
-            number="09"
+            visible={view === "information"}
+            number="06"
             title="Factions and groups"
             description="Optional clubs and societies add another layer to island life."
           >
@@ -2157,7 +2285,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-mysteries"
-            number="10"
+            visible={view === "information"}
+            number="07"
             title="Mysteries and secrets"
             description="Leave a few questions unanswered for residents—and for yourself."
           >
@@ -2173,7 +2302,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-timeline"
-            number="11"
+            visible={view === "information"}
+            number="08"
             title="Island timeline"
             description="Arrange important moments from the first landing to the present day."
             wide
@@ -2186,7 +2316,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-future"
-            number="12"
+            visible={view === "design"}
+            number="01"
             title="Future plans"
             description="Write down what the community hopes to build, restore, or become."
           >
@@ -2202,7 +2333,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-aesthetic"
-            number="13"
+            visible={view === "design"}
+            number="02"
             title="Island aesthetic"
             description="Choose one or more themes to keep future builds, homes, and stories feeling cohesive."
           >
@@ -2234,7 +2366,8 @@ export default function IslandLorePage({
 
           <LoreSection
             id="lore-inspiration"
-            number="14"
+            visible={view === "design"}
+            number="03"
             title="Color palette and inspiration"
             description="Keep your island's colors and visual inspiration together."
             wide
