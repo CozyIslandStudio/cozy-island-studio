@@ -461,28 +461,79 @@ function LandingPage({
   return (
     <div className="landing-page">
       <div className="landing-content">
-        <h1>{nameState.name}</h1>
-        {nameState.error && (
-          <p className="landing-error" role="alert">
-            {nameState.error}
+        <div className="landing-contents">
+          <h1>{nameState.name}</h1>
+          {nameState.error && (
+            <p className="landing-error" role="alert">
+              {nameState.error}
+            </p>
+          )}
+          <nav className="landing-navigation" aria-label="Choose a page">
+            {destinations.map(({ page, label, Icon }) => (
+              <button
+                key={page}
+                type="button"
+                className="landing-destination"
+                onClick={() => onNavigate(page)}
+              >
+                <span className="landing-destination-icon">
+                  <Icon size={22} />
+                </span>
+                <span>{label}</span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
+        </div>
+        <article className="welcome-letter" aria-labelledby="welcome-letter-title">
+          <h2 id="welcome-letter-title">✦ A Welcome from Willow ✦</h2>
+          <div className="welcome-letter-body">
+            <p>Hello, traveler, and welcome to Cozy Island Studio.</p>
+            <p>
+              My name is Willow, and you&apos;ll find me wandering the pathways,
+              tending flower gardens, and dreaming up new possibilities across
+              these islands. Before you begin your own adventure, I&apos;d like
+              to thank you for visiting and spending a little time here.
+            </p>
+            <p>
+              Cozy Island Studio grew from a simple idea: every island begins as
+              a dream long before the first path is laid or the first flower
+              blooms. This studio was created as a place where those dreams can
+              take shape. A place to experiment with layouts, plan stories,
+              imagine new spaces, and bring island ideas to life before making
+              changes in the game itself.
+            </p>
+            <p>
+              The studio was lovingly created by Kayleigh, an island designer
+              who wanted a creative companion for fellow Animal Crossing
+              players. After spending countless hours planning, redesigning, and
+              imagining what&apos;s possible, the dream of a better
+              island-planning tool slowly became Cozy Island Studio.
+            </p>
+            <p>
+              Like any island, this one is always growing. New ideas arrive with
+              the tide, new paths appear, and there&apos;s always room for
+              improvement. If you discover something that isn&apos;t working
+              quite right, have a suggestion for a future feature, or simply
+              want to share your thoughts, I&apos;d be delighted to hear from
+              you. Every piece of feedback helps this little studio become
+              something even more wonderful.
+            </p>
+            <p>
+              Thank you for stopping by and being part of the journey. May your
+              creativity bloom, your inspiration flourish, and your island
+              become a place that feels uniquely your own.
+            </p>
+            <div className="welcome-letter-signature">
+              <p>With warm wishes,</p>
+              <p className="welcome-letter-name">Willow 🌿</p>
+              <p className="welcome-letter-subtitle">A friendly face among the islands</p>
+            </div>
+          </div>
+          <p className="welcome-letter-credit">
+            Cozy Island Studio was created and is maintained by Kayleigh.
           </p>
-        )}
-        <nav className="landing-navigation" aria-label="Choose a page">
-          {destinations.map(({ page, label, Icon }) => (
-            <button
-              key={page}
-              type="button"
-              className="landing-destination"
-              onClick={() => onNavigate(page)}
-            >
-              <span className="landing-destination-icon">
-                <Icon size={22} />
-              </span>
-              <span>{label}</span>
-              <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
+        </article>
       </div>
     </div>
   );
