@@ -1,6 +1,6 @@
-import { useId, useState } from "react";
-import type { ReactNode } from "react";
-import { BookOpen, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import type { ChangeEvent, ReactNode } from "react";
+import { BookOpen, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
 import "./IslandLorePage.css";
 
 type StoryEntry = {
@@ -101,6 +101,7 @@ interface IslandLore {
   timeline: TimelineEntry[];
   futurePlans: string[];
   aesthetics: string[];
+  colorPalette?: string[];
 }
 
 type LegacyIslandLoreV1 = Omit<
@@ -118,6 +119,15 @@ type LegacyIslandLoreV2 = Omit<
 };
 
 const storageKey = "cozy-island-studio.island-lore.v1";
+const loreImageDatabaseName = "cozy-island-studio-island-lore-image";
+const loreImageObjectStoreName = "images";
+const loreImageId = "island-image";
+const supportedLoreImageTypes = new Set([
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 const landmarkFields: { id: LandmarkId; label: string; example: string }[] = [
   {
@@ -190,6 +200,7 @@ const loreSections = [
   { id: "lore-timeline", label: "Timeline" },
   { id: "lore-future", label: "Future plans" },
   { id: "lore-aesthetic", label: "Aesthetic" },
+  { id: "lore-inspiration", label: "Palette & inspiration" },
 ];
 
 function createStoryEntry(): StoryEntry {
@@ -489,6 +500,7 @@ function createDefaultLore(islandName: string): IslandLore {
     timeline: [],
     futurePlans: [],
     aesthetics: [],
+    colorPalette: [],
   };
 }
 
@@ -583,7 +595,12 @@ function hasIslandLoreFields(value: Record<string, unknown>): boolean {
     isStringArray(value.mysteries) &&
     isTimelineArray(value.timeline) &&
     isStringArray(value.futurePlans) &&
-    isStringArray(value.aesthetics)
+    isStringArray(value.aesthetics) &&
+    (value.colorPalette === undefined ||
+      (Array.isArray(value.colorPalette) &&
+        value.colorPalette.every(
+          (color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color),
+        )))
   );
 }
 
@@ -684,6 +701,138 @@ function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+function openLoreImageDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const request = window.indexedDB.open(loreImageDatabaseName, 1);
+
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(loreImageObjectStoreName)) {
+        database.createObjectStore(loreImageObjectStoreName, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (settled) {
+        database.close();
+        return;
+      }
+      settled = true;
+      database.onversionchange = () => database.close();
+      resolve(database);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(
+        request.error ?? new Error("The island image database could not be opened."),
+      );
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      reject(
+        new Error(
+          "The island image database is busy in another tab. Close that tab and try again.",
+        ),
+      );
+    };
+  });
+}
+
+function readLoreImage(database: IDBDatabase, imageId: string): Promise<Blob | null> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(
+      loreImageObjectStoreName,
+      "readonly",
+    );
+    const request = transaction
+      .objectStore(loreImageObjectStoreName)
+      .get(imageId);
+
+    request.onsuccess = () => {
+      const record: unknown = request.result;
+      if (record === undefined) {
+        resolve(null);
+      } else if (
+        isRecord(record) &&
+        record.id === imageId &&
+        record.image instanceof Blob &&
+        (record.image.type === "" || supportedLoreImageTypes.has(record.image.type))
+      ) {
+        resolve(record.image);
+      } else {
+        reject(new Error("The saved island image has an invalid format."));
+      }
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error("The island image could not be read."));
+    };
+    transaction.onabort = () => {
+      reject(
+        transaction.error ?? new Error("The island image read was interrupted."),
+      );
+    };
+  });
+}
+
+function saveLoreImage(
+  database: IDBDatabase,
+  imageId: string,
+  image: Blob,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(
+      loreImageObjectStoreName,
+      "readwrite",
+    );
+    transaction.objectStore(loreImageObjectStoreName).put({
+      id: imageId,
+      image,
+    });
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => {
+      reject(
+        transaction.error ?? new Error("The island image could not be saved."),
+      );
+    };
+    transaction.onabort = () => {
+      reject(
+        transaction.error ?? new Error("The island image save was interrupted."),
+      );
+    };
+  });
+}
+
+function deleteLoreImage(database: IDBDatabase, imageId: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(
+      loreImageObjectStoreName,
+      "readwrite",
+    );
+    transaction.objectStore(loreImageObjectStoreName).delete(imageId);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => {
+      reject(
+        transaction.error ?? new Error("The island image could not be removed."),
+      );
+    };
+    transaction.onabort = () => {
+      reject(
+        transaction.error ?? new Error("The island image removal was interrupted."),
+      );
+    };
+  });
+}
+
+function isSupportedLoreImage(file: File) {
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return file.type
+    ? supportedLoreImageTypes.has(file.type)
+    : ["gif", "jpeg", "jpg", "png", "webp"].includes(extension);
+}
+
 function loadIslandLore(islandName: string): {
   lore: IslandLore;
   error: string | null;
@@ -778,6 +927,167 @@ function LoreField({
         />
       )}
     </label>
+  );
+}
+
+function LoreImageField({
+  imageId = loreImageId,
+  label = "Island image",
+  emptyLabel = "Add one island image",
+}: {
+  imageId?: string;
+  label?: string;
+  emptyLabel?: string;
+}) {
+  const inputId = useId();
+  const [image, setImage] = useState<Blob | null>(null);
+  const [imagePreview, setImagePreview] = useState<{
+    image: Blob;
+    url: string;
+  } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    let database: IDBDatabase | null = null;
+
+    void (async () => {
+      try {
+        database = await openLoreImageDatabase();
+        const savedImage = await readLoreImage(database, imageId);
+        if (isMounted) setImage(savedImage);
+      } catch (error) {
+        if (isMounted) {
+          setImageError(
+            `Island image could not be loaded: ${getErrorMessage(error, "device storage is unavailable.")}`,
+          );
+        }
+      } finally {
+        database?.close();
+        if (isMounted) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      database?.close();
+    };
+  }, [imageId]);
+
+  useEffect(() => {
+    if (!image) return;
+
+    const url = URL.createObjectURL(image);
+    const frame = window.requestAnimationFrame(() =>
+      setImagePreview({ image, url }),
+    );
+    return () => {
+      window.cancelAnimationFrame(frame);
+      URL.revokeObjectURL(url);
+    };
+  }, [image]);
+
+  const imageUrl =
+    imagePreview?.image === image ? imagePreview.url : null;
+
+  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!isSupportedLoreImage(file)) {
+      setImageError("Choose a GIF, JPG, PNG, or WebP image.");
+      return;
+    }
+
+    setIsSaving(true);
+    let database: IDBDatabase | null = null;
+    try {
+      database = await openLoreImageDatabase();
+      await saveLoreImage(database, imageId, file);
+      setImage(file);
+      setImageError(null);
+    } catch (error) {
+      setImageError(
+        `Island image could not be saved: ${getErrorMessage(error, "device storage is unavailable.")}`,
+      );
+    } finally {
+      database?.close();
+      setIsSaving(false);
+    }
+  };
+
+  const handleImageRemove = async () => {
+    setIsSaving(true);
+    let database: IDBDatabase | null = null;
+    try {
+      database = await openLoreImageDatabase();
+      await deleteLoreImage(database, imageId);
+      setImage(null);
+      setImageError(null);
+    } catch (error) {
+      setImageError(
+        `Island image could not be removed: ${getErrorMessage(error, "device storage is unavailable.")}`,
+      );
+    } finally {
+      database?.close();
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="lore-image-field" aria-busy={isLoading || isSaving}>
+      <span className="lore-image-label">{label}</span>
+      <input
+        id={inputId}
+        className="lore-image-input"
+        type="file"
+        accept="image/gif,image/jpeg,image/png,image/webp"
+        aria-label={`Choose ${label.toLowerCase()}`}
+        onChange={(event) => void handleImageChange(event)}
+        disabled={isLoading || isSaving}
+      />
+      {imageUrl ? (
+        <div className="lore-image-content">
+          <img className="lore-image-preview" src={imageUrl} alt={label} />
+          <div className="lore-image-actions">
+            <label className="lore-image-picker" htmlFor={inputId}>
+              Replace image
+            </label>
+            <button
+              className="lore-image-remove"
+              type="button"
+              aria-label={`Remove ${label.toLowerCase()}`}
+              onClick={() => void handleImageRemove()}
+              disabled={isLoading || isSaving}
+            >
+              <Trash2 size={14} />
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <label className="lore-image-picker lore-image-empty" htmlFor={inputId}>
+          <ImagePlus size={19} />
+          <span>
+            {isLoading
+              ? "Loading saved image..."
+              : isSaving
+                ? "Saving image..."
+                : emptyLabel}
+          </span>
+          {!isLoading && !isSaving && (
+            <small>GIF, JPG, PNG, or WebP</small>
+          )}
+        </label>
+      )}
+      {imageError && (
+        <p className="lore-image-error" role="alert">
+          {imageError}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -1608,6 +1918,7 @@ export default function IslandLorePage({
                 rows={3}
                 onChange={(nameOrigin) => updateLore({ nameOrigin })}
               />
+              <LoreImageField />
               <LoreField
                 label="Founding story"
                 value={lore.foundingStory}
@@ -1918,6 +2229,87 @@ export default function IslandLorePage({
                   </button>
                 );
               })}
+            </div>
+          </LoreSection>
+
+          <LoreSection
+            id="lore-inspiration"
+            number="14"
+            title="Color palette and inspiration"
+            description="Keep your island's colors and visual inspiration together."
+            wide
+          >
+            <div className="lore-editor-heading">
+              <strong>Color palette</strong>
+              <button
+                type="button"
+                className="lore-add-button"
+                onClick={() =>
+                  updateLore({
+                    colorPalette: [...(lore.colorPalette ?? []), "#a8b99a"],
+                  })
+                }
+              >
+                <Plus size={14} />
+                Add color
+              </button>
+            </div>
+            {(lore.colorPalette ?? []).length === 0 ? (
+              <p className="lore-empty-hint">
+                Add colors to build your island's palette.
+              </p>
+            ) : (
+              <div className="lore-palette">
+                {(lore.colorPalette ?? []).map((color, index) => (
+                  <div className="lore-palette-color" key={index}>
+                    <input
+                      type="color"
+                      aria-label={`Color ${index + 1}`}
+                      value={color}
+                      onChange={(event) =>
+                        updateLore({
+                          colorPalette: (lore.colorPalette ?? []).map(
+                            (current, colorIndex) =>
+                              colorIndex === index ? event.target.value : current,
+                          ),
+                        })
+                      }
+                    />
+                    <span>{color.toUpperCase()}</span>
+                    <button
+                      type="button"
+                      className="lore-remove-button"
+                      aria-label={`Remove color ${index + 1}`}
+                      onClick={() =>
+                        updateLore({
+                          colorPalette: (lore.colorPalette ?? []).filter(
+                            (_, colorIndex) => colorIndex !== index,
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="lore-subsection">
+              <div className="lore-subsection-heading">
+                <h3>Island inspiration</h3>
+                <p>Add up to six images for your island mood board.</p>
+              </div>
+              <div className="lore-inspiration-grid">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <LoreImageField
+                    key={index}
+                    imageId={`inspiration-${index + 1}`}
+                    label={`Inspiration image ${index + 1}`}
+                    emptyLabel="Add image"
+                  />
+                ))}
+              </div>
             </div>
           </LoreSection>
         </div>
