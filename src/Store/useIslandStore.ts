@@ -3,6 +3,7 @@ import type {
   IslandObject,
   IslandDesignSnapshot,
   AirportColor,
+  EraserStroke,
   PathFeature,
   RiverLayout,
   RiverMouth,
@@ -48,6 +49,11 @@ interface IslandStore {
   removeTerrainFeature: (id: string) => void;
   addPathFeature: (feature: PathFeature) => void;
   removePathFeature: (id: string) => void;
+  eraseFeatureSections: (
+    stroke: EraserStroke,
+    pathIds: string[],
+    terrainIds: string[],
+  ) => void;
   setIslandCoastline: (points: TerrainPoint[]) => void;
   selectObject: (id: string | null) => void;
   moveObject: (id: string, x: number, y: number) => void;
@@ -171,6 +177,31 @@ export const useIslandStore = create<IslandStore>((set) => ({
         ...withUndo(state),
         pathFeatures: state.pathFeatures.filter(
           (feature) => feature.id !== id,
+        ),
+      };
+    }),
+
+  eraseFeatureSections: (stroke, pathIds, terrainIds) =>
+    set((state) => {
+      const paths = new Set(pathIds);
+      const terrain = new Set(terrainIds);
+      if (
+        !state.pathFeatures.some((feature) => paths.has(feature.id)) &&
+        !state.terrainFeatures.some((feature) => terrain.has(feature.id))
+      ) {
+        return state;
+      }
+      return {
+        ...withUndo(state),
+        pathFeatures: state.pathFeatures.map((feature) =>
+          paths.has(feature.id)
+            ? { ...feature, erasures: [...(feature.erasures ?? []), stroke] }
+            : feature,
+        ),
+        terrainFeatures: state.terrainFeatures.map((feature) =>
+          terrain.has(feature.id)
+            ? { ...feature, erasures: [...(feature.erasures ?? []), stroke] }
+            : feature,
         ),
       };
     }),

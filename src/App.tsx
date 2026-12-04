@@ -7,6 +7,7 @@ import {
   ArrowDown,
   BookOpen,
   Building2,
+  Circle,
   ExternalLink,
   FolderOpen,
   Flower2,
@@ -22,6 +23,7 @@ import {
   Save,
   Scaling,
   Shirt,
+  Square,
   Sprout,
   Store,
   Tent,
@@ -78,7 +80,9 @@ import {
 import type { FruitTreeType, ProduceId } from "./Types/ProduceCatalog";
 import type {
   AirportColor,
+  BrushShape,
   BuildingType,
+  EraserMode,
   IslandDesignSnapshot,
   IslandObjectType,
   IslandTool,
@@ -382,6 +386,54 @@ function getProduceLabel(produceId: ProduceId | undefined) {
 
 type StudioPage = "home" | "designer" | "lore" | "scrapbook";
 
+type BrushMode = BrushShape | "outline";
+
+function BrushShapePicker({
+  value,
+  allowOutline = false,
+  onChange,
+}: {
+  value: BrushMode;
+  allowOutline?: boolean;
+  onChange: (value: BrushMode) => void;
+}) {
+  return (
+    <fieldset className="brush-shape-picker">
+      <legend className="eyebrow">Brush shape</legend>
+      <div className="terrain-brush-list">
+        <button
+          type="button"
+          className={`terrain-brush${value === "circle" ? " is-active" : ""}`}
+          aria-pressed={value === "circle"}
+          onClick={() => onChange("circle")}
+        >
+          <Circle size={15} />
+          <span>Circle</span>
+        </button>
+        <button
+          type="button"
+          className={`terrain-brush${value === "square" ? " is-active" : ""}`}
+          aria-pressed={value === "square"}
+          onClick={() => onChange("square")}
+        >
+          <Square size={15} />
+          <span>Square</span>
+        </button>
+        {allowOutline && (
+          <button
+            type="button"
+            className={`terrain-brush${value === "outline" ? " is-active" : ""}`}
+            aria-pressed={value === "outline"}
+            onClick={() => onChange("outline")}
+          >
+            <span>Pond outline</span>
+          </button>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 function LandingPage({
   islandName,
   onNavigate,
@@ -452,6 +504,10 @@ function App() {
     useState<AirportColor>("yellow");
   const [selectedPathMaterial, setSelectedPathMaterial] =
     useState<PathMaterialType>("dirt");
+  const [terrainBrushShape, setTerrainBrushShape] = useState<BrushShape>("circle");
+  const [pathBrushShape, setPathBrushShape] = useState<BrushShape>("circle");
+  const [eraserMode, setEraserMode] = useState<EraserMode>("feature");
+  const [usePondOutline, setUsePondOutline] = useState(true);
   const [selectedFlowerSpecies, setSelectedFlowerSpecies] =
     useState<FlowerSpecies>("rose");
   const [selectedFlowerColor, setSelectedFlowerColor] =
@@ -972,7 +1028,7 @@ function App() {
                   : selectedTool === "path"
                     ? "Choose a material, then draw paths directly on the island."
                     : selectedTool === "eraser"
-                      ? "Drag over paths or terrain features to erase them."
+                      ? "Choose whether to erase whole features or brush away small areas."
                       : selectedTool === "flower"
                         ? "Choose a species and color, then place flowers on the island."
                         : selectedTool === "produce"
@@ -1333,10 +1389,28 @@ function App() {
                   </button>
                 ))}
               </div>
+              <BrushShapePicker
+                value={
+                  selectedTerrainType === "pond" && usePondOutline
+                    ? "outline"
+                    : terrainBrushShape
+                }
+                allowOutline={selectedTerrainType === "pond"}
+                onChange={(mode) => {
+                  if (mode === "outline") {
+                    setUsePondOutline(true);
+                  } else {
+                    setTerrainBrushShape(mode);
+                    if (selectedTerrainType === "pond") {
+                      setUsePondOutline(false);
+                    }
+                  }
+                }}
+              />
               <p className="terrain-brush-hint">
-                {selectedTerrainType === "pond"
+                {selectedTerrainType === "pond" && usePondOutline
                   ? "Click and drag around the shoreline to draw an organic pond shape."
-                  : "Click and drag across the land to draw."}
+                  : "Click or drag across the land to paint terrain."}
               </p>
             </div>
           )}
@@ -1438,10 +1512,45 @@ function App() {
                   </button>
                 ))}
               </div>
+              <BrushShapePicker
+                value={pathBrushShape}
+                onChange={(mode) => {
+                  if (mode !== "outline") setPathBrushShape(mode);
+                }}
+              />
               <p className="terrain-brush-hint">
-                Click and drag across the land to draw a path.
+                Click or drag across the land to paint a path.
               </p>
             </div>
+          )}
+
+          {selectedTool === "eraser" && (
+            <fieldset className="brush-shape-picker">
+              <legend className="eyebrow">Eraser mode</legend>
+              <div className="terrain-brush-list">
+                <button
+                  type="button"
+                  className={`terrain-brush${eraserMode === "feature" ? " is-active" : ""}`}
+                  aria-pressed={eraserMode === "feature"}
+                  onClick={() => setEraserMode("feature")}
+                >
+                  Whole feature
+                </button>
+                <button
+                  type="button"
+                  className={`terrain-brush${eraserMode === "brush" ? " is-active" : ""}`}
+                  aria-pressed={eraserMode === "brush"}
+                  onClick={() => setEraserMode("brush")}
+                >
+                  Brush
+                </button>
+              </div>
+              <p className="terrain-brush-hint">
+                {eraserMode === "feature"
+                  ? "Click or drag over a path or terrain feature to remove it."
+                  : "Click or drag to erase small areas of paths and terrain."}
+              </p>
+            </fieldset>
           )}
 
           {selectedTool === "shape" && (
@@ -1521,9 +1630,16 @@ function App() {
             islandName={currentIslandName}
             selectedTool={selectedTool}
             selectedTerrainType={selectedTerrainType}
+            terrainBrushShape={
+              selectedTerrainType === "pond" && usePondOutline
+                ? undefined
+                : terrainBrushShape
+            }
             selectedBuildingType={selectedBuildingType}
             selectedAirportColor={selectedAirportColor}
             selectedPathMaterial={selectedPathMaterial}
+            pathBrushShape={pathBrushShape}
+            eraserMode={eraserMode}
             selectedFlowerSpecies={selectedFlowerSpecies}
             selectedFlowerColor={selectedFlowerColor}
             selectedFruitTreeType={selectedFruitTreeType}

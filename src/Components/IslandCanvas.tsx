@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Circle,
   Ellipse,
@@ -6,12 +7,14 @@ import {
   Layer,
   Line,
   Rect,
+  Shape,
   Stage,
   Text,
   Transformer,
 } from "react-konva";
 import { LocateFixed, ZoomIn, ZoomOut } from "lucide-react";
 import type { KonvaEventObject } from "konva/lib/Node";
+import type { Context as KonvaContext } from "konva/lib/Context";
 import type { Group as KonvaGroup } from "konva/lib/Group";
 import type { Stage as KonvaStage } from "konva/lib/Stage";
 import type { Transformer as KonvaTransformer } from "konva/lib/shapes/Transformer";
@@ -23,6 +26,7 @@ import { useIslandStore } from "../Store/useIslandStore";
 import type { FlowerColor, FlowerSpecies } from "../Types/FlowerCatalog";
 import { getObjectPlacementLimit } from "../Types/IslandObject";
 import { houseColors } from "../Types/VillagerHouseCatalog";
+import { getSquareBrushPolygons } from "../Utils/brushGeometry";
 import type {
   HouseColor,
   VillagerHouseDesign,
@@ -30,7 +34,10 @@ import type {
 } from "../Types/VillagerHouseCatalog";
 import type {
   AirportColor,
+  BrushShape,
   BuildingType,
+  EraserMode,
+  EraserStroke,
   IslandObjectType,
   IslandTool,
   PathFeature,
@@ -45,9 +52,12 @@ interface IslandCanvasProps {
   islandName: string;
   selectedTool: IslandTool;
   selectedTerrainType: TerrainType;
+  terrainBrushShape: BrushShape | undefined;
   selectedBuildingType: BuildingType;
   selectedAirportColor: AirportColor;
   selectedPathMaterial: PathMaterialType;
+  pathBrushShape: BrushShape;
+  eraserMode: EraserMode;
   selectedFlowerSpecies: FlowerSpecies;
   selectedFlowerColor: FlowerColor;
   selectedFruitTreeType: FruitTreeType;
@@ -2400,6 +2410,124 @@ function getStrokeLength(points: TerrainPoint[]) {
   }, 0);
 }
 
+function BrushStroke({
+  points,
+  shape,
+  width,
+  color,
+  tension,
+  dash,
+}: {
+  points: TerrainPoint[];
+  shape: BrushShape | undefined;
+  width: number;
+  color: string;
+  tension: number;
+  dash?: number[];
+}) {
+  if (shape === "square") {
+    const polygons = getSquareBrushPolygons(points, width / 2);
+    return (
+      <Shape
+        fill={color}
+        listening={false}
+        sceneFunc={(context, node) => {
+          context.beginPath();
+          polygons.forEach((polygon) => {
+            context.moveTo(polygon[0].x, polygon[0].y);
+            polygon.slice(1).forEach(({ x, y }) => context.lineTo(x, y));
+            context.closePath();
+          });
+          context.fillStrokeShape(node);
+        }}
+      />
+    );
+  }
+  if (points.length === 1 && shape === "circle") {
+    return (
+      <Circle
+        x={points[0].x}
+        y={points[0].y}
+        radius={width / 2}
+        fill={color}
+        listening={false}
+      />
+    );
+  }
+  if (points.length < 2) return null;
+
+  return (
+    <Line
+      points={points.flatMap(({ x, y }) => [x, y])}
+      stroke={color}
+      strokeWidth={width}
+      dash={dash}
+      lineCap="round"
+      lineJoin="round"
+      tension={tension}
+      listening={false}
+    />
+  );
+}
+
+function MaskedFeature({
+  erasures,
+  children,
+}: {
+  erasures: EraserStroke[];
+  children: ReactNode;
+}) {
+  const clipErasure = (
+    context: KonvaContext,
+    start: TerrainPoint,
+    end: TerrainPoint,
+    radius: number,
+  ) => {
+    context.beginPath();
+    context.rect(0, 0, mapWidth, mapHeight);
+    if (start.x === end.x && start.y === end.y) {
+      context.moveTo(start.x + radius, start.y);
+      context.arc(start.x, start.y, radius, 0, Math.PI * 2);
+    } else {
+      const angle = Math.atan2(end.y - start.y, end.x - start.x);
+      const offsetX = -Math.sin(angle) * radius;
+      const offsetY = Math.cos(angle) * radius;
+      context.moveTo(start.x + offsetX, start.y + offsetY);
+      context.lineTo(end.x + offsetX, end.y + offsetY);
+      context.arc(end.x, end.y, radius, angle + Math.PI / 2, angle - Math.PI / 2, true);
+      context.lineTo(start.x - offsetX, start.y - offsetY);
+      context.arc(start.x, start.y, radius, angle - Math.PI / 2, angle + Math.PI / 2, true);
+      context.closePath();
+    }
+    context.clip("evenodd");
+  };
+
+  return (
+    <Group
+      clipFunc={erasures.length === 0 ? undefined : (context) => {
+        // Intersect the areas outside each capsule to erase their union.
+        erasures.forEach(({ points, radius }) => {
+          if (points.length === 1) {
+            clipErasure(context, points[0], points[0], radius);
+          } else {
+            points.slice(1).forEach((point, index) =>
+              clipErasure(context, points[index], point, radius),
+            );
+          }
+        });
+        context.beginPath();
+        context.rect(0, 0, mapWidth, mapHeight);
+      }}
+    >
+      {children}
+    </Group>
+  );
+}
+
+function getTerrainBrushWidth(type: TerrainType) {
+  return isCliffTerrainType(type) ? 42 : 30;
+}
+
 function getInnerBoundary(points: TerrainPoint[]) {
   return points.map((point) => {
     const angle = Math.atan2(
@@ -2511,7 +2639,7 @@ function getRiverChannelGeometry(
 
 function getNearestPointOnPaths(
   position: TerrainPoint,
-  paths: TerrainPoint[][],
+  paths: { points: TerrainPoint[]; erasures?: EraserStroke[] }[],
 ) {
   let nearest: {
     point: TerrainPoint;
@@ -2520,9 +2648,9 @@ function getNearestPointOnPaths(
   } | null = null;
 
   for (const path of paths) {
-    for (let index = 1; index < path.length; index += 1) {
-      const start = path[index - 1];
-      const end = path[index];
+    for (let index = 1; index < path.points.length; index += 1) {
+      const start = path.points[index - 1];
+      const end = path.points[index];
       const deltaX = end.x - start.x;
       const deltaY = end.y - start.y;
       const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY;
@@ -2539,6 +2667,11 @@ function getNearestPointOnPaths(
         x: start.x + deltaX * progress,
         y: start.y + deltaY * progress,
       };
+      if (path.erasures?.some((stroke) =>
+        isPointNearStroke(point, stroke.points, stroke.radius),
+      )) {
+        continue;
+      }
       const distance = Math.hypot(position.x - point.x, position.y - point.y);
       if (nearest === null || distance < nearest.distance) {
         nearest = {
@@ -2786,8 +2919,29 @@ function isPointNearStroke(
   });
 }
 
+function isPointNearSquareStroke(
+  point: TerrainPoint,
+  points: TerrainPoint[],
+  radius: number,
+) {
+  return getSquareBrushPolygons(points, radius).some((polygon) => {
+    const flattened = polygon.flatMap(({ x, y }) => [x, y]);
+    return (
+      isPointInsidePolygon(point.x, point.y, flattened) ||
+      isPointNearStroke(point, [...polygon, polygon[0]], eraserRadius)
+    );
+  });
+}
+
 function doesEraserHitTerrain(point: TerrainPoint, feature: TerrainFeature) {
-  if (feature.type === "pond") {
+  if (feature.brushShape === "square") {
+    return isPointNearSquareStroke(
+      point,
+      feature.points,
+      getTerrainBrushWidth(feature.type) / 2,
+    );
+  }
+  if (feature.type === "pond" && feature.brushShape === undefined) {
     const pondPoints = getPondShapePoints(feature.points);
     if (pondPoints.length === 0) return false;
     if (isPointInsidePolygon(point.x, point.y, pondPoints)) return true;
@@ -2843,9 +2997,12 @@ export default function IslandCanvas({
   islandName,
   selectedTool,
   selectedTerrainType,
+  terrainBrushShape,
   selectedBuildingType,
   selectedAirportColor,
   selectedPathMaterial,
+  pathBrushShape,
+  eraserMode,
   selectedFlowerSpecies,
   selectedFlowerColor,
   selectedFruitTreeType,
@@ -2860,6 +3017,11 @@ export default function IslandCanvas({
   const activeTerrainFeature = useRef<TerrainFeature | null>(null);
   const activePathFeature = useRef<PathFeature | null>(null);
   const isErasing = useRef(false);
+  const activeEraserStroke = useRef<{
+    stroke: EraserStroke;
+    pathIds: Set<string>;
+    terrainIds: Set<string>;
+  } | null>(null);
   const coastlineDragStart = useRef<TerrainPoint[] | null>(null);
   const initializedView = useRef(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -2870,6 +3032,12 @@ export default function IslandCanvas({
     useState<PathFeature | null>(null);
   const [eraserPosition, setEraserPosition] =
     useState<TerrainPoint | null>(null);
+  const [draftEraserStroke, setDraftEraserStroke] = useState<{
+    stroke: EraserStroke;
+    pathIds: Set<string>;
+    terrainIds: Set<string>;
+  } | null>(null);
+  const [brushPosition, setBrushPosition] = useState<TerrainPoint | null>(null);
   const [draftCoastline, setDraftCoastline] = useState<TerrainPoint[] | null>(
     null,
   );
@@ -2888,6 +3056,7 @@ export default function IslandCanvas({
     removeTerrainFeature,
     addPathFeature,
     removePathFeature,
+    eraseFeatureSections,
     setIslandCoastline,
     selectObject,
     moveObject,
@@ -2904,6 +3073,18 @@ export default function IslandCanvas({
     riverLayout,
     setRiverLayout,
   } = useIslandStore();
+  const getFeatureErasures = (
+    feature: PathFeature | TerrainFeature,
+    kind: "path" | "terrain",
+  ) => {
+    const erasures = feature.erasures ?? [];
+    const affected = kind === "path"
+      ? draftEraserStroke?.pathIds
+      : draftEraserStroke?.terrainIds;
+    return draftEraserStroke && affected?.has(feature.id)
+      ? [...erasures, draftEraserStroke.stroke]
+      : erasures;
+  };
   const activeCoastline =
     draftCoastline ?? islandCoastline ?? defaultCoastline;
   const innerCoastline = getInnerBoundary(activeCoastline);
@@ -2919,13 +3100,11 @@ export default function IslandCanvas({
   }));
   const riverCenterlines = [
     ...terrainFeatures
-      .filter((feature) => feature.type === "river")
-      .map((feature) => feature.points),
-    ...riverMouthLayouts.map(({ centerline }) => centerline),
+      .filter((feature) => feature.type === "river"),
+    ...riverMouthLayouts.map(({ centerline }) => ({ points: centerline })),
   ];
   const cliffCenterlines = terrainFeatures
-    .filter((feature) => isCliffTerrainType(feature.type))
-    .map((feature) => feature.points);
+    .filter((feature) => isCliffTerrainType(feature.type));
   const peninsulaCoastCenter = getCoastPosition(
     peninsulaAngle,
     activeCoastline,
@@ -3250,6 +3429,7 @@ export default function IslandCanvas({
       id: crypto.randomUUID(),
       type: selectedTerrainType,
       points: [position],
+      ...(terrainBrushShape ? { brushShape: terrainBrushShape } : {}),
     };
     activeTerrainFeature.current = feature;
     setDraftTerrainFeature(feature);
@@ -3292,9 +3472,9 @@ export default function IslandCanvas({
 
     const length = getStrokeLength(feature.points);
     const isLargeEnough =
-      feature.type === "pond"
+      feature.type === "pond" && feature.brushShape === undefined
         ? feature.points.length >= 4 && length >= 36
-        : length >= 12;
+        : feature.points.length > 0;
 
     if (isLargeEnough) addTerrainFeature(feature);
     activeTerrainFeature.current = null;
@@ -3318,6 +3498,7 @@ export default function IslandCanvas({
       id: crypto.randomUUID(),
       material: selectedPathMaterial,
       points: [position],
+      brushShape: pathBrushShape,
     };
     activePathFeature.current = feature;
     setDraftPathFeature(feature);
@@ -3352,7 +3533,7 @@ export default function IslandCanvas({
   const handlePathEnd = () => {
     const feature = activePathFeature.current;
     if (!feature) return;
-    if (getStrokeLength(feature.points) >= 12) addPathFeature(feature);
+    if (feature.points.length > 0) addPathFeature(feature);
     activePathFeature.current = null;
     setDraftPathFeature(null);
   };
@@ -3387,15 +3568,68 @@ export default function IslandCanvas({
 
   const eraseFeaturesAt = (position: TerrainPoint) => {
     pathFeatures.forEach((feature) => {
-      if (isPointNearStroke(position, feature.points, eraserRadius + 13)) {
+      if (
+        !feature.erasures?.some((stroke) =>
+          isPointNearStroke(position, stroke.points, stroke.radius),
+        ) &&
+        (feature.brushShape === "square"
+          ? isPointNearSquareStroke(position, feature.points, 12.5)
+          : isPointNearStroke(position, feature.points, eraserRadius + 13))
+      ) {
         removePathFeature(feature.id);
       }
     });
     terrainFeatures.forEach((feature) => {
-      if (doesEraserHitTerrain(position, feature)) {
+      if (
+        !feature.erasures?.some((stroke) =>
+          isPointNearStroke(position, stroke.points, stroke.radius),
+        ) &&
+        doesEraserHitTerrain(position, feature)
+      ) {
         removeTerrainFeature(feature.id);
       }
     });
+  };
+
+  const recordBrushHits = (
+    position: TerrainPoint,
+    draft: NonNullable<typeof activeEraserStroke.current>,
+  ) => {
+    pathFeatures.forEach((feature) => {
+      if (
+        feature.brushShape === "square"
+          ? isPointNearSquareStroke(position, feature.points, 12.5)
+          : isPointNearStroke(position, feature.points, eraserRadius + 13)
+      ) {
+        draft.pathIds.add(feature.id);
+      }
+    });
+    terrainFeatures.forEach((feature) => {
+      if (doesEraserHitTerrain(position, feature)) {
+        draft.terrainIds.add(feature.id);
+      }
+    });
+  };
+
+  const updateEraserStroke = (position: TerrainPoint) => {
+    const draft = activeEraserStroke.current;
+    if (!draft) return;
+    const previous = draft.stroke.points[draft.stroke.points.length - 1];
+    const distance = Math.hypot(position.x - previous.x, position.y - previous.y);
+    if (distance < 3) return;
+    const steps = Math.ceil(distance / (eraserRadius / 2));
+    for (let index = 1; index <= steps; index += 1) {
+      const progress = index / steps;
+      recordBrushHits({
+        x: previous.x + (position.x - previous.x) * progress,
+        y: previous.y + (position.y - previous.y) * progress,
+      }, draft);
+    }
+    draft.stroke = {
+      ...draft.stroke,
+      points: [...draft.stroke.points, position],
+    };
+    setDraftEraserStroke({ ...draft });
   };
 
   const handleEraserStart = (
@@ -3404,9 +3638,21 @@ export default function IslandCanvas({
     if (selectedTool !== "eraser") return;
     const stage = event.target.getStage();
     const position = stage ? getMapPositionAtPointer(stage) : null;
+    if (!position) return;
     isErasing.current = true;
     setEraserPosition(position);
-    if (position) eraseFeaturesAt(position);
+    if (eraserMode === "feature") {
+      eraseFeaturesAt(position);
+    } else {
+      const draft = {
+        stroke: { points: [position], radius: eraserRadius },
+        pathIds: new Set<string>(),
+        terrainIds: new Set<string>(),
+      };
+      recordBrushHits(position, draft);
+      activeEraserStroke.current = draft;
+      setDraftEraserStroke({ ...draft });
+    }
   };
 
   const handleCanvasPointerStart = (
@@ -3426,17 +3672,42 @@ export default function IslandCanvas({
       const stage = event.target.getStage();
       const position = stage ? getMapPositionAtPointer(stage) : null;
       setEraserPosition(position);
-      if (isErasing.current && position) eraseFeaturesAt(position);
+      if (isErasing.current && position) {
+        if (activeEraserStroke.current) {
+          updateEraserStroke(position);
+        } else {
+          eraseFeaturesAt(position);
+        }
+      }
       return;
     }
 
     setEraserPosition(null);
+    if (selectedTool === "terrain" || selectedTool === "path") {
+      const stage = event.target.getStage();
+      const position = stage ? getMapPositionAtPointer(stage) : null;
+      setBrushPosition(
+        position && isPointInsidePolygon(position.x, position.y, landPoints)
+          ? position
+          : null,
+      );
+    }
     handleDrawingMove(event);
   };
 
   const handleCanvasPointerEnd = () => {
     if (isErasing.current) {
       isErasing.current = false;
+      const draft = activeEraserStroke.current;
+      if (draft) {
+        eraseFeatureSections(
+          draft.stroke,
+          [...draft.pathIds],
+          [...draft.terrainIds],
+        );
+        activeEraserStroke.current = null;
+        setDraftEraserStroke(null);
+      }
       return;
     }
     handleDrawingEnd();
@@ -3445,6 +3716,7 @@ export default function IslandCanvas({
   const handleCanvasPointerLeave = () => {
     handleCanvasPointerEnd();
     setEraserPosition(null);
+    setBrushPosition(null);
   };
 
   const handleStageClick = (
@@ -3560,6 +3832,15 @@ export default function IslandCanvas({
         : {}),
     });
   };
+
+  const activeBrushShape =
+    selectedTool === "path"
+      ? pathBrushShape
+      : selectedTool === "terrain"
+        ? terrainBrushShape
+        : undefined;
+  const activeBrushWidth =
+    selectedTool === "path" ? 25 : getTerrainBrushWidth(selectedTerrainType);
 
   return (
     <div className="canvas-frame">
@@ -3800,31 +4081,32 @@ export default function IslandCanvas({
                 {[...pathFeatures, ...(draftPathFeature ? [draftPathFeature] : [])].map(
                   (feature) => {
                     const points = feature.points.flatMap(({ x, y }) => [x, y]);
-                    if (points.length < 4) return null;
+                    if (points.length < 4 && feature.brushShape === undefined) {
+                      return null;
+                    }
                     const style = pathStyles[feature.material];
 
                     return (
-                      <Group key={feature.id}>
-                        <Line
-                          points={points}
-                          stroke={style.edge}
-                          strokeWidth={25}
-                          lineCap="round"
-                          lineJoin="round"
+                      <MaskedFeature
+                        key={feature.id}
+                        erasures={getFeatureErasures(feature, "path")}
+                      >
+                        <BrushStroke
+                          points={feature.points}
+                          shape={feature.brushShape}
+                          color={style.edge}
+                          width={25}
                           tension={0.2}
-                          listening={false}
                         />
-                        <Line
-                          points={points}
-                          stroke={style.surface}
-                          strokeWidth={19}
-                          dash={style.dash}
-                          lineCap="round"
-                          lineJoin="round"
+                        <BrushStroke
+                          points={feature.points}
+                          shape={feature.brushShape}
+                          color={style.surface}
+                          width={19}
+                          dash={feature.brushShape === "square" ? undefined : style.dash}
                           tension={0.2}
-                          listening={false}
                         />
-                        {style.detail && (
+                        {style.detail && points.length >= 4 && (
                           <Line
                             points={points}
                             stroke={style.detail}
@@ -3836,7 +4118,7 @@ export default function IslandCanvas({
                             listening={false}
                           />
                         )}
-                      </Group>
+                      </MaskedFeature>
                     );
                   },
                 )}
@@ -3871,53 +4153,51 @@ export default function IslandCanvas({
               >
                 {[...terrainFeatures, ...(draftTerrainFeature ? [draftTerrainFeature] : [])].map(
                   (feature) => {
-                    if (feature.type === "pond") {
+                    if (feature.type === "pond" && feature.brushShape === undefined) {
                       const pondPoints = getPondShapePoints(feature.points);
                       if (pondPoints.length === 0) return null;
                       return (
-                        <Line
+                        <MaskedFeature
                           key={feature.id}
-                          points={pondPoints}
-                          closed
-                          fill="#72bbcd"
-                          tension={0.25}
-                          listening={false}
-                        />
+                          erasures={getFeatureErasures(feature, "terrain")}
+                        >
+                          <Line
+                            points={pondPoints}
+                            closed
+                            fill="#72bbcd"
+                            tension={0.25}
+                            listening={false}
+                          />
+                        </MaskedFeature>
                       );
                     }
 
                     const points = feature.points.flatMap(({ x, y }) => [x, y]);
-                    if (points.length < 4) return null;
+                    if (points.length < 4 && feature.brushShape === undefined) {
+                      return null;
+                    }
 
                     if (isCliffTerrainType(feature.type)) {
-                      const cliffColors =
+                      const cliffColor =
                         feature.type === "cliff-low"
-                          ? { outer: "#719462", inner: "#91ad7e" }
+                          ? "#91ad7e"
                           : feature.type === "cliff-high"
-                            ? { outer: "#2f4d31", inner: "#466c45" }
-                            : { outer: "#466c45", inner: "#66875b" };
+                            ? "#466c45"
+                            : "#66875b";
 
                       return (
-                        <Group key={feature.id}>
-                          <Line
-                            points={points}
-                            stroke={cliffColors.outer}
-                            strokeWidth={42}
-                            lineCap="round"
-                            lineJoin="round"
+                        <MaskedFeature
+                          key={feature.id}
+                          erasures={getFeatureErasures(feature, "terrain")}
+                        >
+                          <BrushStroke
+                            points={feature.points}
+                            shape={feature.brushShape}
+                            color={cliffColor}
+                            width={42}
                             tension={0.25}
-                            listening={false}
                           />
-                          <Line
-                            points={points}
-                            stroke={cliffColors.inner}
-                            strokeWidth={32}
-                            lineCap="round"
-                            lineJoin="round"
-                            tension={0.25}
-                            listening={false}
-                          />
-                        </Group>
+                        </MaskedFeature>
                       );
                     }
 
@@ -3926,15 +4206,16 @@ export default function IslandCanvas({
                         ? getWaterfallMarkPoints(feature.points)
                         : [];
                     return (
-                      <Group key={feature.id}>
-                        <Line
-                          points={points}
-                          stroke="#72bbcd"
-                          strokeWidth={30}
-                          lineCap="round"
-                          lineJoin="round"
+                      <MaskedFeature
+                        key={feature.id}
+                        erasures={getFeatureErasures(feature, "terrain")}
+                      >
+                        <BrushStroke
+                          points={feature.points}
+                          shape={feature.brushShape}
+                          color="#72bbcd"
+                          width={30}
                           tension={0.3}
-                          listening={false}
                         />
                         {waterfallMark.length > 0 && (
                           <Line
@@ -3945,7 +4226,7 @@ export default function IslandCanvas({
                             listening={false}
                           />
                         )}
-                      </Group>
+                      </MaskedFeature>
                     );
                   },
                 )}
@@ -5074,6 +5355,29 @@ export default function IslandCanvas({
                   </Group>
                 );
               })}
+              {brushPosition && activeBrushShape === "circle" && (
+                <Circle
+                  x={brushPosition.x}
+                  y={brushPosition.y}
+                  radius={activeBrushWidth / 2}
+                  fill="rgba(255, 255, 255, 0.12)"
+                  stroke="#4f6849"
+                  strokeWidth={1.5}
+                  listening={false}
+                />
+              )}
+              {brushPosition && activeBrushShape === "square" && (
+                <Rect
+                  x={brushPosition.x - activeBrushWidth / 2}
+                  y={brushPosition.y - activeBrushWidth / 2}
+                  width={activeBrushWidth}
+                  height={activeBrushWidth}
+                  fill="rgba(255, 255, 255, 0.12)"
+                  stroke="#4f6849"
+                  strokeWidth={1.5}
+                  listening={false}
+                />
+              )}
               {selectedTool === "eraser" && eraserPosition && (
                 <Circle
                   x={eraserPosition.x}
@@ -5258,7 +5562,11 @@ export default function IslandCanvas({
         ) : selectedTool === "terrain" ? (
           <>
             <span>
-              <kbd>Drag</kbd> to draw terrain
+              {terrainBrushShape === undefined ? (
+                <><kbd>Drag</kbd> to outline a pond</>
+              ) : (
+                <><kbd>Click or drag</kbd> to paint terrain</>
+              )}
             </span>
             <span>
               <kbd>Scroll</kbd> to zoom
@@ -5267,7 +5575,7 @@ export default function IslandCanvas({
         ) : selectedTool === "path" ? (
           <>
             <span>
-              <kbd>Drag</kbd> to draw a path
+              <kbd>Click or drag</kbd> to paint a path
             </span>
             <span>
               <kbd>Scroll</kbd> to zoom
@@ -5276,7 +5584,9 @@ export default function IslandCanvas({
         ) : selectedTool === "eraser" ? (
           <>
             <span>
-              <kbd>Drag</kbd> over a path or terrain feature to erase it
+              <kbd>Click or drag</kbd> {eraserMode === "brush"
+                ? "to erase small areas"
+                : "to erase whole features"}
             </span>
             <span>
               <kbd>Scroll</kbd> to zoom

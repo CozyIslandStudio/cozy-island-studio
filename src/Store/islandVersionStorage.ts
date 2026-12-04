@@ -209,6 +209,8 @@ function isTerrainFeature(value: unknown): value is TerrainFeature {
     isRecord(value) &&
     typeof value.id === "string" &&
     terrainTypes.has(String(value.type)) &&
+    isValidBrushShape(value.brushShape) &&
+    isValidErasures(value.erasures) &&
     Array.isArray(value.points) &&
     value.points.every(isTerrainPoint)
   );
@@ -219,8 +221,29 @@ function isPathFeature(value: unknown): value is PathFeature {
     isRecord(value) &&
     typeof value.id === "string" &&
     pathMaterials.has(String(value.material)) &&
+    isValidBrushShape(value.brushShape) &&
+    isValidErasures(value.erasures) &&
     Array.isArray(value.points) &&
     value.points.every(isTerrainPoint)
+  );
+}
+
+function isValidBrushShape(value: unknown): boolean {
+  return value === undefined || value === "circle" || value === "square";
+}
+
+function isValidErasures(value: unknown): boolean {
+  return value === undefined || (
+    Array.isArray(value) &&
+    value.every((stroke) =>
+      isRecord(stroke) &&
+      typeof stroke.radius === "number" &&
+      Number.isFinite(stroke.radius) &&
+      stroke.radius > 0 &&
+      Array.isArray(stroke.points) &&
+      stroke.points.length > 0 &&
+      stroke.points.every(isTerrainPoint)
+    )
   );
 }
 

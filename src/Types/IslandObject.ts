@@ -72,6 +72,8 @@ export type TerrainType =
   | "cliff-low"
   | "cliff-high";
 export type PathMaterialType = "dirt" | "brick" | "stone";
+export type BrushShape = "circle" | "square";
+export type EraserMode = "feature" | "brush";
 export type RockSize = "small" | "large";
 export type RiverLayout = "east" | "south" | "west";
 export type IslandTool =
@@ -105,16 +107,25 @@ export interface TerrainPoint {
   y: number;
 }
 
+export interface EraserStroke {
+  points: TerrainPoint[];
+  radius: number;
+}
+
 export interface TerrainFeature {
   id: string;
   type: TerrainType;
   points: TerrainPoint[];
+  brushShape?: BrushShape;
+  erasures?: EraserStroke[];
 }
 
 export interface PathFeature {
   id: string;
   material: PathMaterialType;
   points: TerrainPoint[];
+  brushShape?: BrushShape;
+  erasures?: EraserStroke[];
 }
 
 export interface IslandDesignSnapshot {
