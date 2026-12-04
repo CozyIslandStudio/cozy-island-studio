@@ -970,10 +970,14 @@ function LoreImageField({
   imageId = loreImageId,
   label = "Island image",
   emptyLabel = "Add one island image",
+  onBusyChange,
+  disabled = false,
 }: {
   imageId?: string;
   label?: string;
   emptyLabel?: string;
+  onBusyChange?: (isBusy: boolean) => void;
+  disabled?: boolean;
 }) {
   const inputId = useId();
   const [image, setImage] = useState<Blob | null>(null);
@@ -997,12 +1001,15 @@ function LoreImageField({
       } catch (error) {
         if (isMounted) {
           setImageError(
-            `Island image could not be loaded: ${getErrorMessage(error, "device storage is unavailable.")}`,
+            `Image could not be loaded: ${getErrorMessage(error, "device storage is unavailable.")}`,
           );
         }
       } finally {
         database?.close();
-        if (isMounted) setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+          onBusyChange?.(false);
+        }
       }
     })();
 
@@ -1010,7 +1017,7 @@ function LoreImageField({
       isMounted = false;
       database?.close();
     };
-  }, [imageId]);
+  }, [imageId, onBusyChange]);
 
   useEffect(() => {
     if (!image) return;
@@ -1037,6 +1044,7 @@ function LoreImageField({
       return;
     }
 
+    onBusyChange?.(true);
     setIsSaving(true);
     let database: IDBDatabase | null = null;
     try {
@@ -1046,15 +1054,17 @@ function LoreImageField({
       setImageError(null);
     } catch (error) {
       setImageError(
-        `Island image could not be saved: ${getErrorMessage(error, "device storage is unavailable.")}`,
+        `${label} could not be saved: ${getErrorMessage(error, "device storage is unavailable.")}`,
       );
     } finally {
       database?.close();
       setIsSaving(false);
+      onBusyChange?.(false);
     }
   };
 
   const handleImageRemove = async () => {
+    onBusyChange?.(true);
     setIsSaving(true);
     let database: IDBDatabase | null = null;
     try {
@@ -1064,11 +1074,12 @@ function LoreImageField({
       setImageError(null);
     } catch (error) {
       setImageError(
-        `Island image could not be removed: ${getErrorMessage(error, "device storage is unavailable.")}`,
+        `${label} could not be removed: ${getErrorMessage(error, "device storage is unavailable.")}`,
       );
     } finally {
       database?.close();
       setIsSaving(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -1082,7 +1093,7 @@ function LoreImageField({
         accept="image/gif,image/jpeg,image/png,image/webp"
         aria-label={`Choose ${label.toLowerCase()}`}
         onChange={(event) => void handleImageChange(event)}
-        disabled={isLoading || isSaving}
+        disabled={disabled || isLoading || isSaving}
       />
       {imageUrl ? (
         <div className="lore-image-content">
@@ -1096,7 +1107,7 @@ function LoreImageField({
               type="button"
               aria-label={`Remove ${label.toLowerCase()}`}
               onClick={() => void handleImageRemove()}
-              disabled={isLoading || isSaving}
+              disabled={disabled || isLoading || isSaving}
             >
               <Trash2 size={14} />
               Remove
@@ -1471,12 +1482,82 @@ function OfficialRegistry({
   );
 }
 
+function VillagerCard({
+  villager,
+  index,
+  onRemove,
+  onImageCleanupError,
+  canSaveImages,
+  children,
+}: {
+  villager: VillagerEntry;
+  index: number;
+  onRemove: () => boolean;
+  onImageCleanupError: (message: string) => void;
+  canSaveImages: boolean;
+  children: ReactNode;
+}) {
+  const [isImageBusy, setIsImageBusy] = useState(true);
+
+  const removeVillager = () => {
+    if (!onRemove()) return;
+
+    void (async () => {
+      let database: IDBDatabase | null = null;
+      try {
+        database = await openLoreImageDatabase();
+        await deleteLoreImage(database, `villager-${villager.id}`);
+      } catch (error) {
+        onImageCleanupError(
+          `The resident was removed, but their saved image could not be removed: ${getErrorMessage(error, "device storage is unavailable.")}`,
+        );
+      } finally {
+        database?.close();
+      }
+    })();
+  };
+
+  return (
+    <article className="lore-entry-card">
+      <div className="lore-entry-card-heading">
+        <span>{villager.name.trim() || `Resident ${index + 1}`}</span>
+        <button
+          type="button"
+          className="lore-remove-button"
+          aria-label={`Remove resident ${index + 1}`}
+          onClick={removeVillager}
+          disabled={isImageBusy}
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+      <LoreImageField
+        imageId={`villager-${villager.id}`}
+        label={`Image for ${villager.name.trim() || `resident ${index + 1}`}`}
+        emptyLabel="Add a villager image"
+        onBusyChange={setIsImageBusy}
+        disabled={!canSaveImages}
+      />
+      {!canSaveImages && (
+        <p className="lore-image-error">
+          Villager images are unavailable while island lore cannot be saved.
+        </p>
+      )}
+      {children}
+    </article>
+  );
+}
+
 function VillagerRegistry({
   villagers,
   onChange,
+  onImageCleanupError,
+  canSaveImages,
 }: {
   villagers: VillagerEntry[];
-  onChange: (villagers: VillagerEntry[]) => void;
+  onChange: (villagers: VillagerEntry[]) => boolean;
+  onImageCleanupError: (message: string) => void;
+  canSaveImages: boolean;
 }) {
   return (
     <div className="lore-list-editor">
@@ -1498,22 +1579,18 @@ function VillagerRegistry({
       ) : (
         <div className="lore-entry-grid">
           {villagers.map((villager, index) => (
-            <article className="lore-entry-card" key={villager.id}>
-              <div className="lore-entry-card-heading">
-                <span>{villager.name.trim() || `Resident ${index + 1}`}</span>
-                <button
-                  type="button"
-                  className="lore-remove-button"
-                  aria-label={`Remove resident ${index + 1}`}
-                  onClick={() =>
-                    onChange(
-                      villagers.filter((current) => current.id !== villager.id),
-                    )
-                  }
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+            <VillagerCard
+              key={villager.id}
+              villager={villager}
+              index={index}
+              onRemove={() =>
+                onChange(
+                  villagers.filter((current) => current.id !== villager.id),
+                )
+              }
+              onImageCleanupError={onImageCleanupError}
+              canSaveImages={canSaveImages}
+            >
               <div className="lore-form-grid">
                 <LoreField
                   label="Name"
@@ -1617,7 +1694,7 @@ function VillagerRegistry({
                   }
                 />
               </div>
-            </article>
+            </VillagerCard>
           ))}
         </div>
       )}
@@ -1801,6 +1878,9 @@ export default function IslandLorePage({
   const [initialState] = useState(() => loadIslandLore(islandName));
   const [lore, setLore] = useState(initialState.lore);
   const [storageError, setStorageError] = useState(initialState.error);
+  const [villagerImageCleanupError, setVillagerImageCleanupError] = useState<
+    string | null
+  >(null);
   const [isSaved, setIsSaved] = useState(initialState.isSaved);
   const [isHeaderEditorOpen, setIsHeaderEditorOpen] = useState(false);
   const [view, setView] = useState<LoreView>("home");
@@ -1824,10 +1904,12 @@ export default function IslandLorePage({
       window.localStorage.setItem(storageKey, JSON.stringify(updatedLore));
       setStorageError(null);
       setIsSaved(true);
+      return true;
     } catch (error) {
       setStorageError(
         `Island lore could not be saved: ${getErrorMessage(error, "device storage is unavailable.")}`,
       );
+      return false;
     }
   };
 
@@ -1925,6 +2007,11 @@ export default function IslandLorePage({
         </header>
 
         {storageError && <p className="lore-storage-error">{storageError}</p>}
+        {villagerImageCleanupError && (
+          <p className="lore-storage-error" role="alert">
+            {villagerImageCleanupError}
+          </p>
+        )}
 
         {view === "home" && (
           <section className="lore-card lore-cover-image" aria-label="Island image">
@@ -2225,6 +2312,8 @@ export default function IslandLorePage({
             <VillagerRegistry
               villagers={lore.villagers}
               onChange={(villagers) => updateLore({ villagers })}
+              onImageCleanupError={setVillagerImageCleanupError}
+              canSaveImages={isSaved && !storageError}
             />
           </LoreSection>
 

@@ -285,6 +285,12 @@
   outline-offset: 2px;
 }
 
+.lore-image-input:disabled + .lore-image-content .lore-image-picker,
+.lore-image-input:disabled + .lore-image-picker {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .lore-section-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -619,9 +625,14 @@
   cursor: pointer;
 }
 
-.lore-remove-button:hover {
+.lore-remove-button:hover:not(:disabled) {
   color: #8d554d;
   background: #f8e9e3;
+}
+
+.lore-remove-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .lore-entry-grid {
