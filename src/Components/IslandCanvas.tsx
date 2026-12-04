@@ -2333,11 +2333,11 @@ const cliffPlacementTolerance = 24;
 
 const pathStyles: Record<
   PathMaterialType,
-  { edge: string; surface: string; dash?: number[]; detail?: string }
+  { edge: string; surface: string; dash?: number[] }
 > = {
   dirt: { edge: "#d3bd8f", surface: "#a9875c" },
-  brick: { edge: "#ddc2a8", surface: "#a86454", dash: [10, 4], detail: "#e8c1ac" },
-  stone: { edge: "#cbd0c5", surface: "#858d89", dash: [4, 4], detail: "#c1c8c0" },
+  brick: { edge: "#ddc2a8", surface: "#a86454", dash: [10, 4] },
+  stone: { edge: "#cbd0c5", surface: "#858d89", dash: [4, 4] },
 };
 
 const produceEmojis: Record<ProduceId, string> = {
@@ -4106,18 +4106,6 @@ export default function IslandCanvas({
                           dash={feature.brushShape === "square" ? undefined : style.dash}
                           tension={0.2}
                         />
-                        {style.detail && points.length >= 4 && (
-                          <Line
-                            points={points}
-                            stroke={style.detail}
-                            strokeWidth={2}
-                            dash={style.dash}
-                            lineCap="round"
-                            lineJoin="round"
-                            tension={0.2}
-                            listening={false}
-                          />
-                        )}
                       </MaskedFeature>
                     );
                   },
