@@ -2331,13 +2331,10 @@ const smallRockFootprint = { width: 3, height: 3 };
 const riverPlacementTolerance = 18;
 const cliffPlacementTolerance = 24;
 
-const pathStyles: Record<
-  PathMaterialType,
-  { edge: string; surface: string; dash?: number[] }
-> = {
+const pathStyles: Record<PathMaterialType, { edge: string; surface: string }> = {
   dirt: { edge: "#d3bd8f", surface: "#a9875c" },
-  brick: { edge: "#ddc2a8", surface: "#a86454", dash: [10, 4] },
-  stone: { edge: "#cbd0c5", surface: "#858d89", dash: [4, 4] },
+  brick: { edge: "#ddc2a8", surface: "#a86454" },
+  stone: { edge: "#cbd0c5", surface: "#858d89" },
 };
 
 const produceEmojis: Record<ProduceId, string> = {
@@ -3073,6 +3070,10 @@ export default function IslandCanvas({
     riverLayout,
     setRiverLayout,
   } = useIslandStore();
+  const renderedPathFeatures = [
+    ...pathFeatures,
+    ...(draftPathFeature ? [draftPathFeature] : []),
+  ];
   const getFeatureErasures = (
     feature: PathFeature | TerrainFeature,
     kind: "path" | "terrain",
@@ -4078,67 +4079,6 @@ export default function IslandCanvas({
                   context.clip();
                 }}
               >
-                {[...pathFeatures, ...(draftPathFeature ? [draftPathFeature] : [])].map(
-                  (feature) => {
-                    const points = feature.points.flatMap(({ x, y }) => [x, y]);
-                    if (points.length < 4 && feature.brushShape === undefined) {
-                      return null;
-                    }
-                    const style = pathStyles[feature.material];
-
-                    return (
-                      <MaskedFeature
-                        key={feature.id}
-                        erasures={getFeatureErasures(feature, "path")}
-                      >
-                        <BrushStroke
-                          points={feature.points}
-                          shape={feature.brushShape}
-                          color={style.edge}
-                          width={25}
-                          tension={0.2}
-                        />
-                        <BrushStroke
-                          points={feature.points}
-                          shape={feature.brushShape}
-                          color={style.surface}
-                          width={19}
-                          dash={feature.brushShape === "square" ? undefined : style.dash}
-                          tension={0.2}
-                        />
-                      </MaskedFeature>
-                    );
-                  },
-                )}
-              </Group>
-
-              <Group
-                listening={false}
-                clipFunc={(context) => {
-                  context.beginPath();
-                  context.moveTo(landPoints[0], landPoints[1]);
-                  for (let index = 2; index < landPoints.length; index += 2) {
-                    context.lineTo(landPoints[index], landPoints[index + 1]);
-                  }
-                  context.closePath();
-                  context.moveTo(
-                    peninsulaPolygonPoints[0],
-                    peninsulaPolygonPoints[1],
-                  );
-                  for (
-                    let index = 2;
-                    index < peninsulaPolygonPoints.length;
-                    index += 2
-                  ) {
-                    context.lineTo(
-                      peninsulaPolygonPoints[index],
-                      peninsulaPolygonPoints[index + 1],
-                    );
-                  }
-                  context.closePath();
-                  context.clip();
-                }}
-              >
                 {[...terrainFeatures, ...(draftTerrainFeature ? [draftTerrainFeature] : [])].map(
                   (feature) => {
                     if (feature.type === "pond" && feature.brushShape === undefined) {
@@ -4299,6 +4239,87 @@ export default function IslandCanvas({
                   lineJoin="round"
                   listening={false}
                 />
+              </Group>
+
+              <Group
+                listening={false}
+                clipFunc={(context) => {
+                  context.beginPath();
+                  context.moveTo(landPoints[0], landPoints[1]);
+                  for (let index = 2; index < landPoints.length; index += 2) {
+                    context.lineTo(landPoints[index], landPoints[index + 1]);
+                  }
+                  context.closePath();
+                  context.moveTo(
+                    peninsulaPolygonPoints[0],
+                    peninsulaPolygonPoints[1],
+                  );
+                  for (
+                    let index = 2;
+                    index < peninsulaPolygonPoints.length;
+                    index += 2
+                  ) {
+                    context.lineTo(
+                      peninsulaPolygonPoints[index],
+                      peninsulaPolygonPoints[index + 1],
+                    );
+                  }
+                  context.closePath();
+                  context.clip();
+                }}
+              >
+                <Group listening={false}>
+                  {renderedPathFeatures.map((feature) => {
+                    if (
+                      feature.points.length < 2 &&
+                      feature.brushShape === undefined
+                    ) {
+                      return null;
+                    }
+                    const style = pathStyles[feature.material];
+
+                    return (
+                      <MaskedFeature
+                        key={`path-edge-${feature.id}`}
+                        erasures={getFeatureErasures(feature, "path")}
+                      >
+                        <BrushStroke
+                          points={feature.points}
+                          shape={feature.brushShape}
+                          color={style.edge}
+                          width={25}
+                          tension={0.2}
+                        />
+                      </MaskedFeature>
+                    );
+                  })}
+                </Group>
+                <Group listening={false}>
+                  {renderedPathFeatures.map((feature) => {
+                    if (
+                      feature.points.length < 2 &&
+                      feature.brushShape === undefined
+                    ) {
+                      return null;
+                    }
+                    const style = pathStyles[feature.material];
+
+                    return (
+                      <MaskedFeature
+                        key={`path-surface-${feature.id}`}
+                        erasures={getFeatureErasures(feature, "path")}
+                      >
+                        <BrushStroke
+                          points={feature.points}
+                          shape={feature.brushShape}
+                          color={style.surface}
+                          width={19}
+                          tension={0.2}
+                        />
+                      </MaskedFeature>
+                    );
+                  })}
+                </Group>
               </Group>
 
               <Group
