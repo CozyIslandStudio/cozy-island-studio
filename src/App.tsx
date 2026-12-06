@@ -36,6 +36,7 @@ import {
 import IslandCanvas from "./Components/IslandCanvas";
 import IslandLorePage from "./Components/IslandLorePage";
 import IslandScrapbookPage from "./Components/IslandScrapbookPage";
+import FarmHandbookPage from "./Components/FarmHandbookPage";
 import ProduceTracker from "./Components/ProduceTracker";
 import VillagerHouseDesigner from "./Components/VillagerHouseDesigner";
 import Feedback from "./Components/Feedback";
@@ -68,6 +69,7 @@ import {
   persistSavedIslandVersions,
 } from "./Store/islandVersionStorage";
 import { readSavedIslandName } from "./Store/islandLoreStorage";
+import { readFarmHandbook } from "./Store/farmHandbookStorage";
 import {
   getObjectPlacementLimit,
   objectPlacementLimits,
@@ -388,7 +390,15 @@ function getProduceLabel(produceId: ProduceId | undefined) {
   );
 }
 
-type StudioPage = "studio" | "home" | "designer" | "lore" | "scrapbook";
+type StudioPage =
+  | "studio"
+  | "home"
+  | "farm"
+  | "farm-handbook"
+  | "farm-scrapbook"
+  | "designer"
+  | "lore"
+  | "scrapbook";
 
 type BrushMode = BrushShape | "outline";
 
@@ -438,7 +448,13 @@ function BrushShapePicker({
   );
 }
 
-function StudioHomePage({ onOpenIsland }: { onOpenIsland: () => void }) {
+function StudioHomePage({
+  onOpenIsland,
+  onOpenFarm,
+}: {
+  onOpenIsland: () => void;
+  onOpenFarm: () => void;
+}) {
   return (
     <div className="studio-home">
       <div className="studio-home-content">
@@ -461,16 +477,78 @@ function StudioHomePage({ onOpenIsland }: { onOpenIsland: () => void }) {
             </span>
             <ArrowRight size={20} aria-hidden="true" />
           </button>
-          <div className="studio-home-card studio-home-card-upcoming">
+          <button type="button" className="studio-home-card" onClick={onOpenFarm}>
             <span className="studio-home-card-icon" aria-hidden="true">
               <Sprout size={26} />
             </span>
             <span className="studio-home-card-copy">
               <strong>My Farm Home Page</strong>
-              <span>Coming soon</span>
+              <span>Explore your farm plans and ideas.</span>
             </span>
-          </div>
+            <ArrowRight size={20} aria-hidden="true" />
+          </button>
         </nav>
+      </div>
+    </div>
+  );
+}
+
+function FarmHomePage({
+  onBack,
+  onOpenHandbook,
+  onOpenScrapbook,
+}: {
+  onBack: () => void;
+  onOpenHandbook: () => void;
+  onOpenScrapbook: () => void;
+}) {
+  const [nameState] = useState(() => {
+    try {
+      return { name: readFarmHandbook().farmName.trim() || "My Farm", error: null };
+    } catch (error) {
+      return {
+        name: "Farm name unavailable",
+        error: `Farm name could not be loaded: ${error instanceof Error ? error.message : "device storage is unavailable."}`,
+      };
+    }
+  });
+  const destinations = [
+    { label: "Farm Designer", Icon: Map, onClick: undefined },
+    { label: "Farm Handbook", Icon: BookOpen, onClick: onOpenHandbook },
+    { label: "Farm Scrapbook", Icon: Images, onClick: onOpenScrapbook },
+  ];
+
+  return (
+    <div className="landing-page">
+      <div className="landing-content">
+        <div className="landing-contents">
+          <button type="button" className="studio-home-back" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Cozy Island Studio home</span>
+          </button>
+          <h1>{nameState.name}</h1>
+          {nameState.error && <p className="landing-error" role="alert">{nameState.error}</p>}
+          <nav className="landing-navigation" aria-label="Choose a farm page">
+            {destinations.map(({ label, Icon, onClick }) => (
+              <button
+                key={label}
+                type="button"
+                className="landing-destination"
+                disabled={!onClick}
+                onClick={onClick}
+              >
+                <span className="landing-destination-icon">
+                  <Icon size={22} />
+                </span>
+                <span className="landing-destination-copy">
+                  <span>{label}</span>
+                  {!onClick && <small>Coming soon</small>}
+                </span>
+                {onClick && <ArrowRight size={18} aria-hidden="true" />}
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
     </div>
   );
@@ -962,7 +1040,33 @@ function App() {
 
   return (
     <main className="app-shell">
-      {activePage !== "studio" && activePage !== "home" && (
+      {activePage === "farm-scrapbook" || activePage === "farm-handbook" ? (
+      <header className="topbar">
+        <button
+          type="button"
+          className="brand"
+          aria-label="Return to farm home"
+          onClick={() => setActivePage("farm")}
+        >
+          <span className="brand-mark" aria-hidden="true">
+            <Sprout size={22} />
+          </span>
+          <span>
+            <strong>Cozy Island Studio</strong>
+            <small>My Farm</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="header-action"
+          aria-label="Return to farm home"
+          onClick={() => setActivePage("farm")}
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span>Farm home</span>
+        </button>
+      </header>
+      ) : activePage !== "studio" && activePage !== "home" && activePage !== "farm" && (
       <header className="topbar">
         <button
           type="button"
@@ -1106,7 +1210,20 @@ function App() {
       )}
 
       {activePage === "studio" ? (
-        <StudioHomePage onOpenIsland={() => setActivePage("home")} />
+        <StudioHomePage
+          onOpenIsland={() => setActivePage("home")}
+          onOpenFarm={() => setActivePage("farm")}
+        />
+      ) : activePage === "farm" ? (
+        <FarmHomePage
+          onBack={() => setActivePage("studio")}
+          onOpenHandbook={() => setActivePage("farm-handbook")}
+          onOpenScrapbook={() => setActivePage("farm-scrapbook")}
+        />
+      ) : activePage === "farm-handbook" ? (
+        <FarmHandbookPage />
+      ) : activePage === "farm-scrapbook" ? (
+        <IslandScrapbookPage key="farm" kind="farm" />
       ) : activePage === "home" ? (
         <LandingPage islandName={currentIslandName} onNavigate={setActivePage} />
       ) : activePage === "designer" ? (
@@ -2054,7 +2171,7 @@ function App() {
       ) : activePage === "lore" ? (
         <IslandLorePage islandName={currentIslandName} />
       ) : (
-        <IslandScrapbookPage />
+        <IslandScrapbookPage key="island" kind="island" />
       )}
 
       {storageError && (

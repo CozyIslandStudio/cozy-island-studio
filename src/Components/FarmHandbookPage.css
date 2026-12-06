@@ -1,0 +1,103 @@
+.farm-handbook-content {
+  max-width: 900px;
+}
+
+.farm-handbook-card {
+  margin-top: 16px;
+}
+
+.farm-handbook-wide {
+  grid-column: 1 / -1;
+}
+
+.farm-task-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.farm-task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.farm-task-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: #6f8964;
+}
+
+.farm-task-text {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 9px 10px;
+  color: #4e584c;
+  background: #fbfbf6;
+  border: 1px solid #e3e6dc;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.farm-task-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.farm-task-add .lore-field {
+  flex: 1;
+}
+
+.farm-task-add-button,
+.farm-task-remove {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 12px;
+  color: #617859;
+  background: #edf2e7;
+  border: 1px solid #dce8d3;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.farm-task-remove {
+  width: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+}
+
+.farm-task-add-button:disabled,
+.farm-handbook-links button:disabled {
+  cursor: not-allowed;
+}
+
+.farm-task-text:focus-visible,
+.farm-task-row input[type="checkbox"]:focus-visible,
+.farm-task-add-button:focus-visible,
+.farm-task-remove:focus-visible {
+  outline: 2px solid #91a77e;
+  outline-offset: 2px;
+}
+
+.farm-handbook-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+  .farm-handbook-links {
+    grid-template-columns: 1fr;
+  }
+}

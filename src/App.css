@@ -127,10 +127,6 @@ button.studio-home-card:hover {
   line-height: 1.4;
 }
 
-.studio-home-card-upcoming {
-  background: #fafaf4;
-}
-
 .studio-home-back {
   display: inline-flex;
   align-items: center;
@@ -205,9 +201,24 @@ button.studio-home-card:hover {
     border-color 120ms ease;
 }
 
-.landing-destination:hover {
+.landing-destination:hover:not(:disabled) {
   background: #fafcf6;
   border-color: #cbd9c1;
+}
+
+.landing-destination:disabled {
+  cursor: not-allowed;
+}
+
+.landing-destination-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.landing-destination-copy small {
+  color: #788476;
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .landing-destination > span:nth-child(2) {

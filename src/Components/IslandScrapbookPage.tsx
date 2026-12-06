@@ -11,7 +11,12 @@ type ScrapbookEntry = {
   createdAt: number;
 };
 
-const databaseName = "cozy-island-studio-scrapbook";
+type ScrapbookKind = "island" | "farm";
+
+const databaseNames: Record<ScrapbookKind, string> = {
+  island: "cozy-island-studio-scrapbook",
+  farm: "cozy-island-studio-farm-scrapbook",
+};
 const objectStoreName = "screenshots";
 const supportedImageTypes = new Set([
   "image/gif",
@@ -47,10 +52,10 @@ function isScrapbookEntryArray(value: unknown): value is ScrapbookEntry[] {
   );
 }
 
-function openScrapbookDatabase(): Promise<IDBDatabase> {
+function openScrapbookDatabase(kind: ScrapbookKind): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const request = window.indexedDB.open(databaseName, 1);
+    const request = window.indexedDB.open(databaseNames[kind], 1);
 
     request.onupgradeneeded = () => {
       const database = request.result;
@@ -165,7 +170,7 @@ function isSupportedImage(file: File) {
     : supportedImageExtensions.has(extension);
 }
 
-function ScrapbookImage({ entry }: { entry: ScrapbookEntry }) {
+function ScrapbookImage({ entry, kind }: { entry: ScrapbookEntry; kind: ScrapbookKind }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -181,7 +186,7 @@ function ScrapbookImage({ entry }: { entry: ScrapbookEntry }) {
     <img
       className="scrapbook-image"
       src={imageUrl}
-      alt={entry.title.trim() || "Island screenshot"}
+      alt={entry.title.trim() || `${kind === "farm" ? "Farm" : "Island"} screenshot`}
     />
   ) : (
     <div className="scrapbook-image-loading" aria-label="Loading screenshot" />
@@ -191,11 +196,13 @@ function ScrapbookImage({ entry }: { entry: ScrapbookEntry }) {
 function ScrapbookCard({
   entry,
   index,
+  kind,
   onChange,
   onRemove,
 }: {
   entry: ScrapbookEntry;
   index: number;
+  kind: ScrapbookKind;
   onChange: (
     id: string,
     changes: Partial<Pick<ScrapbookEntry, "title" | "tagline">>,
@@ -207,7 +214,7 @@ function ScrapbookCard({
   return (
     <article className="scrapbook-card">
       <div className="scrapbook-photo">
-        <ScrapbookImage entry={entry} />
+        <ScrapbookImage entry={entry} kind={kind} />
         <button
           className="scrapbook-remove"
           type="button"
@@ -224,7 +231,7 @@ function ScrapbookCard({
           <input
             aria-label={`Title for screenshot ${index + 1}`}
             value={entry.title}
-            placeholder="A quiet morning by the sea"
+            placeholder={kind === "farm" ? "A quiet morning on the farm" : "A quiet morning by the sea"}
             onChange={(event) =>
               onChange(entry.id, { title: event.target.value })
             }
@@ -235,7 +242,9 @@ function ScrapbookCard({
           <textarea
             aria-label={`Tagline for screenshot ${index + 1}`}
             value={entry.tagline}
-            placeholder="A little corner of home, tucked between the waves."
+            placeholder={kind === "farm"
+              ? "A little corner of home, nestled among the fields."
+              : "A little corner of home, tucked between the waves."}
             rows={3}
             onChange={(event) =>
               onChange(entry.id, { tagline: event.target.value })
@@ -257,7 +266,7 @@ function ScrapbookCard({
   );
 }
 
-export default function IslandScrapbookPage() {
+export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
   const [database, setDatabase] = useState<IDBDatabase | null>(null);
   const [entries, setEntries] = useState<ScrapbookEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -271,7 +280,7 @@ export default function IslandScrapbookPage() {
     let isActive = true;
     let openedDatabase: IDBDatabase | null = null;
 
-    void openScrapbookDatabase()
+    void openScrapbookDatabase(kind)
       .then(async (opened) => {
         openedDatabase = opened;
         const savedEntries = await readScrapbookEntries(opened);
@@ -298,7 +307,7 @@ export default function IslandScrapbookPage() {
       isActive = false;
       openedDatabase?.close();
     };
-  }, []);
+  }, [kind]);
 
   const uploadImages = async (files: File[]) => {
     if (files.length === 0) return;
@@ -419,9 +428,9 @@ export default function IslandScrapbookPage() {
           <div className="scrapbook-hero-copy">
             <span className="scrapbook-eyebrow">
               <Images size={15} />
-              ISLAND MEMORIES
+              {kind === "farm" ? "FARM MEMORIES" : "ISLAND MEMORIES"}
             </span>
-            <h1>Island scrapbook</h1>
+            <h1>{kind === "farm" ? "Farm scrapbook" : "Island scrapbook"}</h1>
             <p>
               Keep your favorite in-game moments close. Add screenshots, give
               each one a title, and write a little line about the memory.
@@ -452,7 +461,7 @@ export default function IslandScrapbookPage() {
 
         <div className="scrapbook-toolbar">
           <div>
-            <h2>Your island moments</h2>
+            <h2>Your {kind} moments</h2>
             <p>
               {entries.length} {entries.length === 1 ? "memory" : "memories"}
             </p>
@@ -484,8 +493,9 @@ export default function IslandScrapbookPage() {
             </span>
             <h2>Your first page is waiting</h2>
             <p>
-              Add a screenshot of a favorite build, a quiet sunset, or a moment
-              with your villagers.
+              {kind === "farm"
+                ? "Add a screenshot of a favorite farm view, a quiet sunset, or a memorable moment."
+                : "Add a screenshot of a favorite build, a quiet sunset, or a moment with your villagers."}
             </p>
             <button
               className="scrapbook-upload-button scrapbook-empty-button"
@@ -504,6 +514,7 @@ export default function IslandScrapbookPage() {
                 key={entry.id}
                 entry={entry}
                 index={index}
+                kind={kind}
                 onChange={updateEntry}
                 onRemove={(entryToRemove) => void removeEntry(entryToRemove)}
               />
