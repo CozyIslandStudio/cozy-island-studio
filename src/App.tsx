@@ -552,6 +552,38 @@ function FarmHomePage({
             ))}
           </nav>
         </div>
+        <article className="welcome-letter" aria-labelledby="farm-welcome-letter-title">
+          <h2 id="farm-welcome-letter-title">✦ A Letter from Grandpa ✦</h2>
+          <div className="welcome-letter-body">
+            <p>My Dear Grandchild,</p>
+            <p>
+              If you&apos;re reading this, you&apos;ve already begun building a
+              life of your own here in the valley.
+            </p>
+            <p>
+              A successful farm isn&apos;t measured only by its crops or gold.
+              It&apos;s measured by the memories made, the friendships cultivated,
+              and the stories created along the way.
+            </p>
+            <p>
+              Keep this journal close as you work toward your goals. Use it to
+              plan your seasons, track your progress, and remember the little
+              details that might otherwise be forgotten.
+            </p>
+            <p>
+              The farm will continue to grow with every passing year, and so
+              will the story behind it.
+            </p>
+            <p>Make it a good one.</p>
+            <div className="welcome-letter-signature">
+              <p>With love,</p>
+              <p className="welcome-letter-name">Grandpa</p>
+            </div>
+          </div>
+          <p className="welcome-letter-credit">
+            Cozy Island Studio was created and is maintained by Kayleigh.
+          </p>
+        </article>
       </div>
     </div>
   );
