@@ -2230,8 +2230,6 @@ function ProduceVisual({
 
   return (
     <Group
-      x={-21}
-      y={-21}
       scaleX={size / 42}
       scaleY={size / 42}
       listening={false}
@@ -4886,8 +4884,7 @@ export default function IslandCanvas({
                       </Group>
                     ) : object.type === "flower" ? (
                       <Group
-                        x={-21}
-                        y={-21}
+                        y={-6.75 * (iconSize / 42)}
                         scaleX={iconSize / 42}
                         scaleY={iconSize / 42}
                         listening={false}

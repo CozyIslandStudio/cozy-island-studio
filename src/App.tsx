@@ -388,7 +388,7 @@ function getProduceLabel(produceId: ProduceId | undefined) {
   );
 }
 
-type StudioPage = "home" | "designer" | "lore" | "scrapbook";
+type StudioPage = "studio" | "home" | "designer" | "lore" | "scrapbook";
 
 type BrushMode = BrushShape | "outline";
 
@@ -438,6 +438,44 @@ function BrushShapePicker({
   );
 }
 
+function StudioHomePage({ onOpenIsland }: { onOpenIsland: () => void }) {
+  return (
+    <div className="studio-home">
+      <div className="studio-home-content">
+        <span className="studio-home-mark" aria-hidden="true">
+          <TreePine size={32} />
+        </span>
+        <p className="studio-home-eyebrow">A PLACE FOR YOUR DAYDREAMS</p>
+        <h1>Cozy Island Studio</h1>
+        <p className="studio-home-intro">
+          Choose a space to begin your next adventure.
+        </p>
+        <nav className="studio-home-destinations" aria-label="Choose your home page">
+          <button type="button" className="studio-home-card" onClick={onOpenIsland}>
+            <span className="studio-home-card-icon" aria-hidden="true">
+              <Map size={26} />
+            </span>
+            <span className="studio-home-card-copy">
+              <strong>My Island Home Page</strong>
+              <span>Plan your island and explore your ideas.</span>
+            </span>
+            <ArrowRight size={20} aria-hidden="true" />
+          </button>
+          <div className="studio-home-card studio-home-card-upcoming">
+            <span className="studio-home-card-icon" aria-hidden="true">
+              <Sprout size={26} />
+            </span>
+            <span className="studio-home-card-copy">
+              <strong>My Farm Home Page</strong>
+              <span>Coming soon</span>
+            </span>
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
 function LandingPage({
   islandName,
   onNavigate,
@@ -466,6 +504,14 @@ function LandingPage({
     <div className="landing-page">
       <div className="landing-content">
         <div className="landing-contents">
+          <button
+            type="button"
+            className="studio-home-back"
+            onClick={() => onNavigate("studio")}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Cozy Island Studio home</span>
+          </button>
           <h1>{nameState.name}</h1>
           {nameState.error && (
             <p className="landing-error" role="alert">
@@ -548,7 +594,7 @@ function App() {
   const [showFeedback, setShowFeedback] =
     useState(false);
 
-  const [activePage, setActivePage] = useState<StudioPage>("home");
+  const [activePage, setActivePage] = useState<StudioPage>("studio");
 
   const [selectedTool, setSelectedTool] = useState<IslandTool>("tree");
   const [selectedTerrainType, setSelectedTerrainType] =
@@ -916,7 +962,7 @@ function App() {
 
   return (
     <main className="app-shell">
-      {activePage !== "home" && (
+      {activePage !== "studio" && activePage !== "home" && (
       <header className="topbar">
         <button
           type="button"
@@ -1059,7 +1105,9 @@ function App() {
       </header>
       )}
 
-      {activePage === "home" ? (
+      {activePage === "studio" ? (
+        <StudioHomePage onOpenIsland={() => setActivePage("home")} />
+      ) : activePage === "home" ? (
         <LandingPage islandName={currentIslandName} onNavigate={setActivePage} />
       ) : activePage === "designer" ? (
       <div className="workspace">

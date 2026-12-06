@@ -22,6 +22,134 @@ button {
     #f4f4eb;
 }
 
+.studio-home {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 48px 24px;
+  place-items: center;
+}
+
+.studio-home-content {
+  width: min(660px, 100%);
+  text-align: center;
+}
+
+.studio-home-mark {
+  display: inline-grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  color: #67805f;
+  background: #e7eee0;
+  border-radius: 20px;
+}
+
+.studio-home-eyebrow {
+  margin: 22px 0 10px;
+  color: #788c6e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.studio-home h1 {
+  margin: 0;
+  color: #3d473d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(36px, 6vw, 56px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.studio-home-intro {
+  margin: 14px 0 32px;
+  color: #6f786b;
+  line-height: 1.5;
+}
+
+.studio-home-destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  text-align: left;
+}
+
+.studio-home-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  color: #4a5847;
+  background: #fffefa;
+  border: 1px solid #e4e9dc;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(67, 78, 60, 0.045);
+  text-align: left;
+}
+
+button.studio-home-card {
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+button.studio-home-card:hover {
+  background: #fafcf6;
+  border-color: #cbd9c1;
+}
+
+.studio-home-card-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  color: #67805f;
+  background: #edf2e7;
+  border-radius: 12px;
+}
+
+.studio-home-card-copy {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+
+.studio-home-card-copy strong {
+  font-size: 15px;
+}
+
+.studio-home-card-copy span {
+  color: #788476;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.studio-home-card-upcoming {
+  background: #fafaf4;
+}
+
+.studio-home-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 6px 0;
+  color: #67805f;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.studio-home-back:hover {
+  color: #3d563b;
+  text-decoration: underline;
+}
+
 .landing-page {
   min-height: 0;
   flex: 1;
@@ -182,6 +310,14 @@ button {
 }
 
 @media (max-width: 720px) {
+  .studio-home {
+    padding: 40px 18px;
+  }
+
+  .studio-home-destinations {
+    grid-template-columns: 1fr;
+  }
+
   .landing-page {
     padding: 28px 18px 40px;
   }
@@ -369,6 +505,8 @@ button {
 }
 
 .brand:focus-visible,
+.studio-home-card:focus-visible,
+.studio-home-back:focus-visible,
 .landing-destination:focus-visible,
 .header-action:focus-visible,
 .dialog-close:focus-visible,
@@ -2286,21 +2424,19 @@ button {
     gap: 8px;
   }
 
-  .brand strong {
-    font-size: 12px;
+  .brand {
+    flex: 0 0 auto;
   }
 
+  .brand > span:last-child,
   .project-name {
-    gap: 5px;
-    font-size: 10px;
-  }
-
-  .project-title {
-    max-width: 82px;
+    display: none;
   }
 
   .topbar-meta {
+    justify-content: flex-start;
     gap: 4px;
+    overflow-x: auto;
   }
 
   .version-actions {
