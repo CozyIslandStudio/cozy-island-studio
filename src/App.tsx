@@ -16,6 +16,7 @@ import {
   Images,
   Landmark,
   Map,
+  MessageCircle,
   Mountain,
   MousePointer2,
   Plus,
@@ -37,6 +38,7 @@ import IslandCanvas from "./Components/IslandCanvas";
 import IslandLorePage from "./Components/IslandLorePage";
 import IslandScrapbookPage from "./Components/IslandScrapbookPage";
 import FarmHandbookPage from "./Components/FarmHandbookPage";
+import CommunityCenterPage from "./Components/CommunityCenterPage";
 import ProduceTracker from "./Components/ProduceTracker";
 import VillagerHouseDesigner from "./Components/VillagerHouseDesigner";
 import Feedback from "./Components/Feedback";
@@ -396,6 +398,7 @@ type StudioPage =
   | "farm"
   | "farm-handbook"
   | "farm-scrapbook"
+  | "farm-community"
   | "designer"
   | "lore"
   | "scrapbook";
@@ -522,7 +525,7 @@ function FarmHomePage({
     <div className="landing-page">
       <div className="landing-content">
         <div className="landing-contents">
-          <button type="button" className="studio-home-back" onClick={onBack}>
+          <button type="button" className="studio-home-back" aria-label="Return to studio home" onClick={onBack}>
             <ArrowLeft size={15} aria-hidden="true" />
             <span>Cozy Island Studio home</span>
           </button>
@@ -585,6 +588,7 @@ function LandingPage({
           <button
             type="button"
             className="studio-home-back"
+            aria-label="Return to studio home"
             onClick={() => onNavigate("studio")}
           >
             <ArrowLeft size={15} aria-hidden="true" />
@@ -1040,7 +1044,7 @@ function App() {
 
   return (
     <main className="app-shell">
-      {activePage === "farm-scrapbook" || activePage === "farm-handbook" ? (
+      {activePage === "farm-scrapbook" || activePage === "farm-handbook" || activePage === "farm-community" ? (
       <header className="topbar">
         <button
           type="button"
@@ -1056,22 +1060,82 @@ function App() {
             <small>My Farm</small>
           </span>
         </button>
-        <button
-          type="button"
-          className="header-action"
-          aria-label="Return to farm home"
-          onClick={() => setActivePage("farm")}
-        >
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>Farm home</span>
-        </button>
+        <div className="farm-header-actions">
+          <button
+            type="button"
+            className="header-action"
+            aria-label="Return to farm home"
+            onClick={() => setActivePage("farm")}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Farm home</span>
+          </button>
+          <button
+            type="button"
+            className="header-action studio-home-header-action"
+            aria-label="Return to studio home"
+            title="Return to studio home"
+            onClick={() => setActivePage("studio")}
+          >
+            <House size={15} aria-hidden="true" />
+            <span>Studio home</span>
+          </button>
+          <nav className="page-navigation" aria-label="Farm pages">
+            {activePage !== "farm-handbook" && (
+              <button
+                type="button"
+                className="header-action header-action-nav"
+                aria-label="Open farm handbook"
+                title="Open farm handbook"
+                onClick={() => setActivePage("farm-handbook")}
+              >
+                <BookOpen size={15} aria-hidden="true" />
+                <span>Farm Handbook</span>
+              </button>
+            )}
+            {activePage !== "farm-scrapbook" && (
+              <button
+                type="button"
+                className="header-action header-action-nav"
+                aria-label="Open farm scrapbook"
+                title="Open farm scrapbook"
+                onClick={() => setActivePage("farm-scrapbook")}
+              >
+                <Images size={15} aria-hidden="true" />
+                <span>Scrapbook</span>
+              </button>
+            )}
+            {activePage !== "farm-community" && (
+              <button
+                type="button"
+                className="header-action header-action-nav"
+                aria-label="Open community center"
+                title="Open community center"
+                onClick={() => setActivePage("farm-community")}
+              >
+                <Landmark size={15} aria-hidden="true" />
+                <span>Community Center</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="header-action header-action-nav"
+              aria-label="Send feedback"
+              title="Send feedback"
+              onClick={() => setShowFeedback(true)}
+            >
+              <MessageCircle size={15} aria-hidden="true" />
+              <span>Feedback</span>
+            </button>
+          </nav>
+        </div>
       </header>
       ) : activePage !== "studio" && activePage !== "home" && activePage !== "farm" && (
       <header className="topbar">
         <button
           type="button"
           className="brand"
-          aria-label="Cozy Island Studio home"
+          aria-label="Return to island home"
           onClick={() => setActivePage("home")}
         >
           <span className="brand-mark" aria-hidden="true">
@@ -1081,6 +1145,16 @@ function App() {
             <strong>Cozy Island Studio</strong>
             <small>Make room for daydreams</small>
           </span>
+        </button>
+        <button
+          type="button"
+          className="header-action studio-home-header-action"
+          aria-label="Return to studio home"
+          title="Return to studio home"
+          onClick={() => setActivePage("studio")}
+        >
+          <House size={15} aria-hidden="true" />
+          <span>Studio home</span>
         </button>
         <div className="project-name">
           <span className="project-dot" />
@@ -1140,7 +1214,7 @@ function App() {
               title="Send feedback"
               onClick={() => setShowFeedback(true)}
             >
-              <span>💬</span>
+              <MessageCircle size={15} aria-hidden="true" />
               <span>Feedback</span>
             </button>
           </nav>
@@ -1221,9 +1295,11 @@ function App() {
           onOpenScrapbook={() => setActivePage("farm-scrapbook")}
         />
       ) : activePage === "farm-handbook" ? (
-        <FarmHandbookPage />
+        <FarmHandbookPage onOpenCommunityCenter={() => setActivePage("farm-community")} />
       ) : activePage === "farm-scrapbook" ? (
         <IslandScrapbookPage key="farm" kind="farm" />
+      ) : activePage === "farm-community" ? (
+        <CommunityCenterPage />
       ) : activePage === "home" ? (
         <LandingPage islandName={currentIslandName} onNavigate={setActivePage} />
       ) : activePage === "designer" ? (

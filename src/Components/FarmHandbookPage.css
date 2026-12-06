@@ -10,6 +10,32 @@
   grid-column: 1 / -1;
 }
 
+.farm-community-progress-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.farm-community-progress-heading strong {
+  color: #617859;
+  font-size: 18px;
+}
+
+.farm-community-progress-heading span,
+.farm-community-progress small {
+  color: #737d70;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.farm-community-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #6f8964;
+}
+
 .farm-task-list {
   display: grid;
   gap: 8px;
@@ -83,10 +109,76 @@
 
 .farm-task-text:focus-visible,
 .farm-task-row input[type="checkbox"]:focus-visible,
+.farm-community-list input:focus-visible,
 .farm-task-add-button:focus-visible,
 .farm-task-remove:focus-visible {
   outline: 2px solid #91a77e;
   outline-offset: 2px;
+}
+
+.farm-community-tasks {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e7e9df;
+}
+
+.farm-community-tasks h3 {
+  margin: 0;
+  color: #424b40;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.farm-community-tasks > p:not(.lore-storage-error),
+.farm-community-group p {
+  color: #737d70;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.farm-community-group {
+  margin-top: 18px;
+}
+
+.farm-community-group h4 {
+  margin: 0;
+  color: #4a5847;
+  font-size: 13px;
+}
+
+.farm-community-group p {
+  margin: 6px 0 0;
+}
+
+.farm-community-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.farm-community-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #4e584c;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.farm-community-list input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin: 0;
+  accent-color: #6f8964;
+}
+
+.farm-community-link {
+  margin-top: 14px;
 }
 
 .farm-handbook-links {

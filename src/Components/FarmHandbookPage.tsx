@@ -6,6 +6,8 @@ import {
   saveFarmHandbook,
 } from "../Store/farmHandbookStorage";
 import type { FarmHandbook } from "../Store/farmHandbookStorage";
+import { useCommunityCenterChecklist } from "../Store/useCommunityCenterChecklist";
+import { getCommunityCenterProgress, parseSeason, seasonalGroups } from "../Types/CommunityCenter";
 import "./IslandLorePage.css";
 import "./FarmHandbookPage.css";
 
@@ -13,7 +15,11 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Device storage is unavailable.";
 }
 
-export default function FarmHandbookPage() {
+export default function FarmHandbookPage({
+  onOpenCommunityCenter,
+}: {
+  onOpenCommunityCenter: () => void;
+}) {
   const [initialState] = useState(() => {
     try {
       return { handbook: readFarmHandbook(), error: null };
@@ -24,6 +30,14 @@ export default function FarmHandbookPage() {
   const [handbook, setHandbook] = useState(initialState.handbook);
   const [storageError, setStorageError] = useState(initialState.error);
   const [newTask, setNewTask] = useState("");
+  const { checked, storageError: checklistError, updateItems } = useCommunityCenterChecklist();
+  const communityProgress = checked ? getCommunityCenterProgress(checked) : null;
+  const season = handbook ? parseSeason(handbook.currentSeason) : null;
+  const remainingGroups = season && checked
+    ? seasonalGroups[season]
+      .map((group) => ({ ...group, items: group.items.filter((item) => !checked.includes(item.id)) }))
+      .filter((group) => group.items.length > 0)
+    : [];
 
   const updateHandbook = (next: FarmHandbook) => {
     setHandbook(next);
@@ -91,8 +105,28 @@ export default function FarmHandbookPage() {
                   <span>Current Season</span>
                   <input value={handbook.currentSeason} onChange={(event) => updateHandbook({ ...handbook, currentSeason: event.target.value })} placeholder="e.g. Spring" />
                 </label>
+                <div className="lore-field farm-handbook-wide farm-community-progress">
+                  <span id="community-progress-label">Community Center Progress</span>
+                  {communityProgress ? (
+                    <>
+                      <div className="farm-community-progress-heading">
+                        <strong>{communityProgress.percentage}%</strong>
+                        <span>{communityProgress.completed} of {communityProgress.total} checklist items checked</span>
+                      </div>
+                      <progress
+                        aria-labelledby="community-progress-label"
+                        aria-valuetext={`${communityProgress.percentage}%, ${communityProgress.completed} of ${communityProgress.total} checklist items checked`}
+                        value={communityProgress.completed}
+                        max={communityProgress.total}
+                      />
+                      <small>Includes optional choices; this is checklist progress, not in-game bundle completion.</small>
+                    </>
+                  ) : (
+                    <small>Progress is unavailable because the checklist could not be opened.</small>
+                  )}
+                </div>
                 <label className="lore-field farm-handbook-wide">
-                  <span>Community Center Progress</span>
+                  <span>Community Center Notes</span>
                   <textarea rows={3} value={handbook.communityCenterProgress} onChange={(event) => updateHandbook({ ...handbook, communityCenterProgress: event.target.value })} placeholder="Record your progress and goals" />
                 </label>
                 <label className="lore-field farm-handbook-wide">
@@ -150,6 +184,47 @@ export default function FarmHandbookPage() {
                   <Plus size={16} aria-hidden="true" /> Add task
                 </button>
               </form>
+
+              <section className="farm-community-tasks" aria-labelledby="farm-community-tasks-heading">
+                <h3 id="farm-community-tasks-heading">
+                  {season ? `${season} Community Center Items` : "Seasonal Community Center Items"}
+                </h3>
+                <p>Unchecked seasonal checklist items appear here. Some are optional bundle choices.</p>
+                {checklistError ? (
+                  <p className="lore-storage-error" role="alert">
+                    {checked ? checklistError : `The community center checklist could not be opened: ${checklistError}`}
+                  </p>
+                ) : null}
+                {!checked ? null : !season ? (
+                  <p>Enter Spring, Summer, Fall, or Winter in Current Season to see its checklist.</p>
+                ) : remainingGroups.length === 0 ? (
+                  <p>All {season.toLowerCase()} checklist items are checked off.</p>
+                ) : (
+                  remainingGroups.map((group) => (
+                    <div className="farm-community-group" key={group.title}>
+                      <h4>{group.title}</h4>
+                      {group.note && <p>{group.note}</p>}
+                      <ul className="farm-community-list">
+                        {group.items.map((item) => (
+                          <li key={item.id}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={false}
+                                onChange={() => updateItems([item.id], true)}
+                              />
+                              <span>{item.label}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                )}
+                <button type="button" className="lore-back-button farm-community-link" onClick={onOpenCommunityCenter}>
+                  Open Community Center
+                </button>
+              </section>
             </section>
           </>
         )}
@@ -158,8 +233,8 @@ export default function FarmHandbookPage() {
           <button type="button" className="lore-category-card" disabled>
             <span className="lore-category-copy"><strong>Villagers Page</strong><span>Coming soon</span></span>
           </button>
-          <button type="button" className="lore-category-card" disabled>
-            <span className="lore-category-copy"><strong>Community Center</strong><span>Coming soon</span></span>
+          <button type="button" className="lore-category-card" onClick={onOpenCommunityCenter}>
+            <span className="lore-category-copy"><strong>Community Center</strong><span>Track bundles and seasonal goals</span></span>
           </button>
         </nav>
       </div>

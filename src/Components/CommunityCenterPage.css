@@ -1,0 +1,97 @@
+.community-content {
+  max-width: 1000px;
+}
+
+.community-season-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.community-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.community-back {
+  margin: 16px 0;
+}
+
+.community-season-card {
+  margin-top: 0;
+}
+
+.community-intro,
+.community-group p {
+  color: #737d70;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.community-intro {
+  margin: 0;
+}
+
+.community-group {
+  margin-top: 22px;
+}
+
+.community-group h3 {
+  margin: 0;
+  color: #4a5847;
+  font-size: 13px;
+}
+
+.community-group p {
+  margin: 6px 0 0;
+}
+
+.community-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #4e584c;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.community-list input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin: 0;
+  accent-color: #6f8964;
+}
+
+.community-list input:focus-visible {
+  outline: 2px solid #91a77e;
+  outline-offset: 2px;
+}
+
+.community-list input:disabled {
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .community-season-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .community-season-links,
+  .community-columns {
+    grid-template-columns: 1fr;
+  }
+}

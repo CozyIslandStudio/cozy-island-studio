@@ -464,6 +464,16 @@ button.studio-home-card:hover {
   gap: 13px;
 }
 
+.farm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-home-header-action {
+  flex: 0 0 auto;
+}
+
 .page-navigation {
   display: flex;
   align-items: center;
@@ -2259,6 +2269,23 @@ button.studio-home-card:hover {
   }
 }
 
+@media (max-width: 860px) {
+  .farm-header-actions .header-action {
+    width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  .farm-header-actions .header-action span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 720px) {
   .app-shell {
     height: auto;
@@ -2307,6 +2334,7 @@ button.studio-home-card:hover {
   .topbar-meta {
     min-width: 0;
     gap: 7px;
+    overflow-x: auto;
   }
 
   .version-actions {
@@ -2454,7 +2482,8 @@ button.studio-home-card:hover {
     gap: 2px;
   }
 
-  .header-action {
+  .header-action,
+  .farm-header-actions .header-action {
     width: 28px;
     min-height: 29px;
   }
