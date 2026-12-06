@@ -1,7 +1,9 @@
-export const islandLoreStorageKey = "cozy-island-studio.island-lore.v1";
+import { localKeys, scopedName } from "./studioStorage";
+
+export const islandLoreStorageKey = localKeys.island_lore!;
 
 export function readSavedIslandName(): string | null {
-  const serialized = window.localStorage.getItem(islandLoreStorageKey);
+  const serialized = window.localStorage.getItem(scopedName(islandLoreStorageKey));
   if (serialized === null) return null;
 
   const value: unknown = JSON.parse(serialized);

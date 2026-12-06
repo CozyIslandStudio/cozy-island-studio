@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { ImagePlus, Images, Save, Trash2 } from "lucide-react";
 import "./IslandScrapbookPage.css";
+import { beginStudioChange, finishStudioChange, scopedName } from "../Store/studioStorage";
 
 type ScrapbookEntry = {
   id: string;
@@ -55,7 +56,7 @@ function isScrapbookEntryArray(value: unknown): value is ScrapbookEntry[] {
 function openScrapbookDatabase(kind: ScrapbookKind): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const request = window.indexedDB.open(databaseNames[kind], 1);
+    const request = window.indexedDB.open(scopedName(databaseNames[kind]), 1);
 
     request.onupgradeneeded = () => {
       const database = request.result;
@@ -123,12 +124,18 @@ function readScrapbookEntries(
 function saveScrapbookEntries(
   database: IDBDatabase,
   entries: ScrapbookEntry[],
+  kind: ScrapbookKind,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    const key = kind === "island" ? "island_scrapbook" : "farm_scrapbook";
+    beginStudioChange(key);
     const transaction = database.transaction(objectStoreName, "readwrite");
     const store = transaction.objectStore(objectStoreName);
     entries.forEach((entry) => store.put(entry));
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = () => {
+      finishStudioChange(key);
+      resolve();
+    };
     transaction.onerror = () => {
       reject(
         transaction.error ?? new Error("The scrapbook changes could not be saved."),
@@ -145,11 +152,17 @@ function saveScrapbookEntries(
 function deleteScrapbookEntry(
   database: IDBDatabase,
   id: string,
+  kind: ScrapbookKind,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    const key = kind === "island" ? "island_scrapbook" : "farm_scrapbook";
+    beginStudioChange(key);
     const transaction = database.transaction(objectStoreName, "readwrite");
     transaction.objectStore(objectStoreName).delete(id);
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = () => {
+      finishStudioChange(key);
+      resolve();
+    };
     transaction.onerror = () => {
       reject(
         transaction.error ?? new Error("The screenshot could not be removed."),
@@ -338,7 +351,7 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
     setIsUploading(true);
 
     try {
-      await saveScrapbookEntries(database, newEntries);
+      await saveScrapbookEntries(database, newEntries, kind);
       setEntries((current) =>
         [...newEntries, ...current].sort(
           (first, second) => second.createdAt - first.createdAt,
@@ -383,7 +396,7 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
     setStorageError(null);
     setSaveStatus("Saving changes...");
 
-    void saveScrapbookEntries(database, [updatedEntry])
+    void saveScrapbookEntries(database, [updatedEntry], kind)
       .then(() => {
         if (revision !== writeRevision.current) return;
         setSaveStatus("Saved on this device");
@@ -404,7 +417,7 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
     setSaveStatus("Removing screenshot...");
 
     try {
-      await deleteScrapbookEntry(database, entry.id);
+      await deleteScrapbookEntry(database, entry.id, kind);
       setEntries((current) =>
         current.filter((currentEntry) => currentEntry.id !== entry.id),
       );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Anchor,
@@ -42,6 +42,7 @@ import CommunityCenterPage from "./Components/CommunityCenterPage";
 import ProduceTracker from "./Components/ProduceTracker";
 import VillagerHouseDesigner from "./Components/VillagerHouseDesigner";
 import Feedback from "./Components/Feedback";
+import LegalHome from "./Components/LegalPages";
 import {
   createEmptyIslandDesign,
   defaultHiddenBeachAngle,
@@ -71,6 +72,7 @@ import {
   persistSavedIslandVersions,
 } from "./Store/islandVersionStorage";
 import { readSavedIslandName } from "./Store/islandLoreStorage";
+import { readIslandDraft, saveIslandDraft } from "./Store/islandDraftStorage";
 import { readFarmHandbook } from "./Store/farmHandbookStorage";
 import {
   getObjectPlacementLimit,
@@ -454,12 +456,14 @@ function BrushShapePicker({
 function StudioHomePage({
   onOpenIsland,
   onOpenFarm,
+  onOpenFeedback,
 }: {
   onOpenIsland: () => void;
   onOpenFarm: () => void;
+  onOpenFeedback: () => void;
 }) {
   return (
-    <div className="studio-home">
+    <LegalHome onOpenFeedback={onOpenFeedback}>
       <div className="studio-home-content">
         <span className="studio-home-mark" aria-hidden="true">
           <TreePine size={32} />
@@ -491,8 +495,14 @@ function StudioHomePage({
             <ArrowRight size={20} aria-hidden="true" />
           </button>
         </nav>
+        <p className="studio-home-sync-note">
+          <strong>Sign in to sync your data across all your devices.</strong>{" "}
+          If you choose not to sign in, your data will be saved automatically on
+          your current device only. Please note that locally saved data will not
+          be available on other devices.
+        </p>
       </div>
-    </div>
+    </LegalHome>
   );
 }
 
@@ -703,8 +713,11 @@ function LandingPage({
   );
 }
 
-function App() {
+function App({ feedbackUserId }: { feedbackUserId: string | null }) {
 
+  const [initialDraft] = useState(readIslandDraft);
+  const hasSavedDraft = useRef(initialDraft !== null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [showFeedback, setShowFeedback] =
     useState(false);
 
@@ -755,10 +768,10 @@ function App() {
   });
   const { versions, error: storageError, unavailable: versionsUnavailable } =
     versionStorage;
-  const [currentIslandName, setCurrentIslandName] = useState("My Island");
-  const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
+  const [currentIslandName, setCurrentIslandName] = useState(initialDraft?.name ?? "My Island");
+  const [activeVersionId, setActiveVersionId] = useState<string | null>(initialDraft?.activeVersionId ?? null);
   const [savedDesignJson, setSavedDesignJson] = useState(() =>
-    JSON.stringify(createEmptyIslandDesign()),
+    initialDraft?.savedDesignJson ?? JSON.stringify(createEmptyIslandDesign()),
   );
   const [dialogMode, setDialogMode] = useState<"save" | "open" | null>(null);
   const [versionName, setVersionName] = useState("");
@@ -820,6 +833,27 @@ function App() {
     [currentDesign],
   );
   const isDirty = currentDesignJson !== savedDesignJson;
+  useEffect(() => {
+    if (
+      !hasSavedDraft.current &&
+      currentIslandName === "My Island" &&
+      activeVersionId === null &&
+      currentDesignJson === JSON.stringify(createEmptyIslandDesign()) &&
+      savedDesignJson === currentDesignJson
+    ) return;
+    try {
+      saveIslandDraft({
+        schemaVersion: 1,
+        name: currentIslandName,
+        activeVersionId,
+        savedDesignJson,
+        design: currentDesign,
+      });
+      hasSavedDraft.current = true;
+    } catch (error) {
+      setDraftError(error instanceof Error ? error.message : "The island draft could not be saved.");
+    }
+  }, [activeVersionId, currentDesign, currentDesignJson, currentIslandName, initialDraft, savedDesignJson]);
   const isHouseRemodelingUnlocked =
     houseRemodelingProgress.ownsHappyHomeParadise &&
     houseRemodelingProgress.vacationHomesCompleted >= 30 &&
@@ -1319,6 +1353,7 @@ function App() {
         <StudioHomePage
           onOpenIsland={() => setActivePage("home")}
           onOpenFarm={() => setActivePage("farm")}
+          onOpenFeedback={() => setShowFeedback(true)}
         />
       ) : activePage === "farm" ? (
         <FarmHomePage
@@ -1949,7 +1984,7 @@ function App() {
 
           <div className="catalog-footer">
             <span className="status-dot" />
-            <span>Saved versions stay on this device</span>
+            <span>Versions save on this device; account sync status is shown above.</span>
           </div>
         </aside>
 
@@ -2282,6 +2317,14 @@ function App() {
         <IslandScrapbookPage key="island" kind="island" />
       )}
 
+      {draftError && (
+        <div className="storage-error" role="alert">
+          <span>Island draft could not be saved: {draftError}</span>
+          <button type="button" aria-label="Dismiss draft error" onClick={() => setDraftError(null)}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {storageError && (
         <div className="storage-error" role="alert">
           <span>{storageError}</span>
@@ -2452,6 +2495,7 @@ function App() {
       <Feedback
           isOpen={showFeedback}
           onClose={() => setShowFeedback(false)}
+          userId={feedbackUserId}
       />
     </main>
   );

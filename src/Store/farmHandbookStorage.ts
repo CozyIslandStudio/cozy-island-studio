@@ -1,3 +1,5 @@
+import { scopedName, writeStudioValue } from "./studioStorage";
+
 export type FarmTask = {
   id: string;
   text: string;
@@ -38,7 +40,7 @@ function isFarmHandbook(value: unknown): value is FarmHandbook {
 }
 
 export function readFarmHandbook(): FarmHandbook {
-  const saved = window.localStorage.getItem(storageKey);
+  const saved = window.localStorage.getItem(scopedName(storageKey));
   if (saved === null) {
     return {
       schemaVersion: 1,
@@ -59,5 +61,5 @@ export function readFarmHandbook(): FarmHandbook {
 }
 
 export function saveFarmHandbook(handbook: FarmHandbook) {
-  window.localStorage.setItem(storageKey, JSON.stringify(handbook));
+  writeStudioValue("farm_handbook", JSON.stringify(handbook));
 }

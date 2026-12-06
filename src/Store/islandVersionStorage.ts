@@ -8,6 +8,7 @@ import type {
   TerrainFeature,
   TerrainPoint,
 } from "../Types/IslandObject";
+import { scopedName, writeStudioValue } from "./studioStorage";
 import { flowerCatalog, getFlowerColors } from "../Types/FlowerCatalog";
 import {
   isFruitTreeType,
@@ -258,7 +259,7 @@ function isRiverMouth(value: unknown): value is RiverMouth {
   );
 }
 
-function isIslandDesignSnapshot(value: unknown): value is IslandDesignSnapshot {
+export function isIslandDesignSnapshot(value: unknown): value is IslandDesignSnapshot {
   return (
     isRecord(value) &&
     Array.isArray(value.objects) &&
@@ -304,7 +305,7 @@ function isSavedIslandVersion(value: unknown): value is SavedIslandVersion {
 }
 
 export function loadSavedIslandVersions(): SavedIslandVersion[] {
-  const serializedVersions = window.localStorage.getItem(storageKey);
+  const serializedVersions = window.localStorage.getItem(scopedName(storageKey));
   if (serializedVersions === null) return [];
 
   let parsedVersions: unknown;
@@ -327,5 +328,5 @@ export function loadSavedIslandVersions(): SavedIslandVersion[] {
 export function persistSavedIslandVersions(
   versions: SavedIslandVersion[],
 ) {
-  window.localStorage.setItem(storageKey, JSON.stringify(versions));
+  writeStudioValue("island_versions", JSON.stringify(versions));
 }

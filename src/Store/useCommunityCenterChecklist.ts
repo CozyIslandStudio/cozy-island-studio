@@ -4,6 +4,7 @@ import {
   readCommunityCenterItems,
   saveCommunityCenterItems,
 } from "./communityCenterStorage";
+import { scopedName } from "./studioStorage";
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Device storage is unavailable.";
@@ -24,7 +25,7 @@ export function useCommunityCenterChecklist() {
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.storageArea === window.localStorage && (event.key === communityCenterStorageKey || event.key === null)) {
+      if (event.storageArea === window.localStorage && (event.key === scopedName(communityCenterStorageKey) || event.key === null)) {
         setState(loadChecklist());
       }
     };

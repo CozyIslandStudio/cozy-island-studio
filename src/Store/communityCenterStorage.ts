@@ -1,7 +1,9 @@
+import { scopedName, writeStudioValue } from "./studioStorage";
+
 const storageKey = "cozy-island-studio.community-center.v1";
 
 export function readCommunityCenterItems(): string[] {
-  const saved = window.localStorage.getItem(storageKey);
+  const saved = window.localStorage.getItem(scopedName(storageKey));
   if (saved === null) return [];
   const value: unknown = JSON.parse(saved);
   if (!Array.isArray(value) || !value.every((id) => typeof id === "string")) {
@@ -11,7 +13,7 @@ export function readCommunityCenterItems(): string[] {
 }
 
 export function saveCommunityCenterItems(items: string[]) {
-  window.localStorage.setItem(storageKey, JSON.stringify(items));
+  writeStudioValue("community_center", JSON.stringify(items));
 }
 
 export { storageKey as communityCenterStorageKey };

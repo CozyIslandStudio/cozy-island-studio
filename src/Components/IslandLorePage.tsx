@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { islandLoreStorageKey } from "../Store/islandLoreStorage";
+import { beginStudioChange, finishStudioChange, scopedName, writeStudioValue } from "../Store/studioStorage";
 import "./IslandLorePage.css";
 
 type StoryEntry = {
@@ -740,7 +741,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 function openLoreImageDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const request = window.indexedDB.open(loreImageDatabaseName, 1);
+    const request = window.indexedDB.open(scopedName(loreImageDatabaseName), 1);
 
     request.onupgradeneeded = () => {
       const database = request.result;
@@ -819,6 +820,7 @@ function saveLoreImage(
   image: Blob,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    beginStudioChange("island_lore");
     const transaction = database.transaction(
       loreImageObjectStoreName,
       "readwrite",
@@ -827,7 +829,10 @@ function saveLoreImage(
       id: imageId,
       image,
     });
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = () => {
+      finishStudioChange("island_lore");
+      resolve();
+    };
     transaction.onerror = () => {
       reject(
         transaction.error ?? new Error("The island image could not be saved."),
@@ -843,12 +848,16 @@ function saveLoreImage(
 
 function deleteLoreImage(database: IDBDatabase, imageId: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    beginStudioChange("island_lore");
     const transaction = database.transaction(
       loreImageObjectStoreName,
       "readwrite",
     );
     transaction.objectStore(loreImageObjectStoreName).delete(imageId);
-    transaction.oncomplete = () => resolve();
+    transaction.oncomplete = () => {
+      finishStudioChange("island_lore");
+      resolve();
+    };
     transaction.onerror = () => {
       reject(
         transaction.error ?? new Error("The island image could not be removed."),
@@ -876,7 +885,7 @@ function loadIslandLore(islandName: string): {
 } {
   let serialized: string | null;
   try {
-    serialized = window.localStorage.getItem(storageKey);
+    serialized = window.localStorage.getItem(scopedName(storageKey));
   } catch (error) {
     return {
       lore: createDefaultLore(islandName),
@@ -903,7 +912,7 @@ function loadIslandLore(islandName: string): {
   if (isLegacyIslandLoreV1(parsed) || isLegacyIslandLoreV2(parsed)) {
     const upgradedLore = upgradeLegacyIslandLore(parsed);
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(upgradedLore));
+      writeStudioValue("island_lore", JSON.stringify(upgradedLore));
     } catch (error) {
       return {
         lore: upgradedLore,
@@ -1901,7 +1910,7 @@ export default function IslandLorePage({
     const updatedLore = { ...lore, ...changes };
     setLore(updatedLore);
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(updatedLore));
+      writeStudioValue("island_lore", JSON.stringify(updatedLore));
       setStorageError(null);
       setIsSaved(true);
       return true;

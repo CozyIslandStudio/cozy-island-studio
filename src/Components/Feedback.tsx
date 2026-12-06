@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ImagePlus, Send, X } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { createFeedbackClient } from "../lib/supabase";
 import "./Feedback.css";
 
 interface FeedbackProps {
   isOpen: boolean;
   onClose: () => void;
+  userId: string | null;
 }
 
 const initialForm = {
@@ -20,6 +21,7 @@ const initialForm = {
 export default function Feedback({
   isOpen,
   onClose,
+  userId,
 }: FeedbackProps) {
   const [feedbackType, setFeedbackType] = useState(initialForm.feedbackType);
   const [summary, setSummary] = useState(initialForm.summary);
@@ -85,26 +87,28 @@ export default function Feedback({
     setIsSubmitting(true);
 
     try {
+      const client = createFeedbackClient(userId);
       let screenshotUrl = "";
 
       if (feedbackType === "bug" && screenshot) {
         const safeName = screenshot.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const fileName = `${Date.now()}-${safeName}`;
 
-        const { error: uploadError } = await supabase.storage
+        const { error: uploadError } = await client.storage
           .from("feedback-images")
           .upload(fileName, screenshot);
 
         if (uploadError) throw uploadError;
 
-        const { data: publicUrlData } = supabase.storage
+        const { data: publicUrlData } = client.storage
           .from("feedback-images")
           .getPublicUrl(fileName);
 
         screenshotUrl = publicUrlData.publicUrl;
       }
 
-      const { error } = await supabase.from("feedback").insert({
+      const { error } = await client.from("feedback").insert({
+        user_id: userId,
         type: feedbackType,
         summary: summary.trim(),
         details: details.trim(),
@@ -168,6 +172,8 @@ export default function Feedback({
 
         <p className="feedback-intro">
           Tell me what worked, what felt confusing, or what you would love to see added.
+          {" "}{userId ? "Your feedback will be linked to your account." : "Guest feedback is not linked to an account."}
+          {feedbackType === "bug" && " Screenshots are publicly accessible."}
         </p>
 
         {successMessage ? (
