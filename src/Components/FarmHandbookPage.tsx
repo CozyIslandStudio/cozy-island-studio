@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { BookOpen, Plus, Save, Trash2 } from "lucide-react";
 import {
   readFarmHandbook,
+  readFarmHandbooks,
   saveFarmHandbook,
 } from "../Store/farmHandbookStorage";
 import type { FarmHandbook } from "../Store/farmHandbookStorage";
@@ -22,9 +23,9 @@ export default function FarmHandbookPage({
 }) {
   const [initialState] = useState(() => {
     try {
-      return { handbook: readFarmHandbook(), error: null };
+      return { handbook: readFarmHandbook(), farmId: readFarmHandbooks().activeFarmId, error: null };
     } catch (error) {
-      return { handbook: null, error: getErrorMessage(error) };
+      return { handbook: null, farmId: null, error: getErrorMessage(error) };
     }
   });
   const [handbook, setHandbook] = useState(initialState.handbook);
@@ -42,7 +43,8 @@ export default function FarmHandbookPage({
   const updateHandbook = (next: FarmHandbook) => {
     setHandbook(next);
     try {
-      saveFarmHandbook(next);
+      if (!initialState.farmId) throw new Error("The current farm is unavailable.");
+      saveFarmHandbook(next, initialState.farmId);
       setStorageError(null);
     } catch (error) {
       setStorageError(`Changes could not be saved: ${getErrorMessage(error)}`);

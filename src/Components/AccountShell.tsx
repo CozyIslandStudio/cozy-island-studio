@@ -2,21 +2,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 import App from "../App";
-import { authRedirectError, supabase } from "../lib/supabase";
+import { accountDeletionEnabled, deleteAccount, getAccountDeletionStatus } from "../lib/accountDeletion";
+import { authRedirectError, authRedirectUrl, isSignupConfirmation, supabase } from "../lib/supabase";
 import {
+  changeEmailForUser,
   changePasswordForUser,
   clearPasswordRecovery,
   pendingPasswordRecovery,
 } from "../lib/passwordRecovery";
 import { readIslandDraft } from "../Store/islandDraftStorage";
-import { setStorageAccount } from "../Store/studioStorage";
+import { clearAccountLocalData, setStorageAccount } from "../Store/studioStorage";
 import type { StudioDocumentKey } from "../Store/studioStorage";
 import { documentLabel, StudioSync, studioErrorMessage } from "../Store/studioSync";
 import type { SyncStatus } from "../Store/studioSync";
 import { createEmptyIslandDesign, useIslandStore } from "../Store/useIslandStore";
 import "./AccountShell.css";
 
-type Mode = "loading" | "guest" | "account" | "blocked" | "recovery";
+type Mode = "loading" | "guest" | "account" | "blocked" | "recovery" | "deleting";
 
 function restoreDraft() {
   const draft = readIslandDraft();
@@ -28,7 +30,12 @@ export default function AccountShell() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [formMode, setFormMode] = useState<"login" | "signup" | "forgot">("login");
+  const [formMode, setFormMode] = useState<"login" | "signup" | "forgot" | "resend">("login");
+  const [showSettings, setShowSettings] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [showDelete, setShowDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -41,6 +48,7 @@ export default function AccountShell() {
   const [feedbackAccountId, setFeedbackAccountId] = useState<string | null>(null);
   const engine = useRef<StudioSync | null>(null);
   const accountId = useRef<string | null>(null);
+  const deletionId = useRef<string | null>(null);
   const recoveryId = useRef<string | null>(null);
   const recoveryStop = useRef<Promise<void>>(Promise.resolve());
   const mounted = useRef(false);
@@ -66,12 +74,16 @@ export default function AccountShell() {
     const previous = engine.current;
     engine.current = null;
     accountId.current = null;
+    deletionId.current = null;
     if (previous) await previous.stop();
     setStorageAccount(null);
     try {
       restoreDraft();
       if (mounted.current) {
         setFeedbackAccountId(null);
+        setShowDelete(false);
+        setDeletePassword("");
+        setDeleteConfirmation("");
         setWorkspaceKey((key) => key + 1);
         setMode("guest");
       }
@@ -84,6 +96,27 @@ export default function AccountShell() {
   }, []);
 
   const activateAccount = useCallback(async (id: string, accountEmail: string) => {
+    if (accountDeletionEnabled) {
+      try {
+        const deletionStatus = await getAccountDeletionStatus(id);
+        if (!mounted.current) return;
+        if (deletionStatus !== "none") {
+          deletionId.current = id;
+          setEmail(accountEmail);
+          setNotice(deletionStatus === "completed"
+            ? "Your account was deleted. Finish removing its data from this device."
+            : "Account deletion was started but has not finished. Retry deletion or continue as a guest.");
+          setMode("deleting");
+          return;
+        }
+      } catch (error) {
+        if (mounted.current) {
+          setNotice(`Account deletion status could not be checked: ${studioErrorMessage(error)}`);
+          setMode("blocked");
+        }
+        return;
+      }
+    }
     const sync = new StudioSync(id, (next) => {
       queueMicrotask(() => {
         if (mounted.current && engine.current === sync) setStatus(next);
@@ -135,15 +168,15 @@ export default function AccountShell() {
           } else {
             const clearError = recovery.userId ? clearPasswordRecovery() : null;
             await activateAccount(data.session.user.id, data.session.user.email ?? "");
-            if (mounted.current && engine.current && (clearError || authRedirectError)) {
-              setNotice([clearError, authRedirectError && `The sign-in or password reset link could not be used: ${authRedirectError}. Request a new link.`].filter(Boolean).join(" "));
+            if (mounted.current && engine.current && (clearError || authRedirectError || isSignupConfirmation)) {
+              setNotice([clearError, authRedirectError && `The confirmation or password reset link could not be used: ${authRedirectError}. Request a new link.`, !authRedirectError && isSignupConfirmation && "Your email has been confirmed."].filter(Boolean).join(" "));
             }
           }
         } else {
           const clearError = pendingPasswordRecovery().userId ? clearPasswordRecovery() : null;
           await activateGuest();
           if (mounted.current && (clearError || authRedirectError)) {
-            setNotice([clearError, authRedirectError && `The sign-in or password reset link could not be used: ${authRedirectError}. Request a new link.`].filter(Boolean).join(" "));
+            setNotice([clearError, authRedirectError && `The confirmation or password reset link could not be used: ${authRedirectError}. Request a new link.`].filter(Boolean).join(" "));
           }
         }
       })();
@@ -194,19 +227,27 @@ export default function AccountShell() {
     setNotice(null);
     try {
       if (formMode === "forgot") {
-        const redirect = new URL(window.location.href);
-        redirect.search = "";
-        redirect.hash = "";
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: redirect.toString(),
+          redirectTo: authRedirectUrl(),
         });
         if (error) throw error;
         setNotice("If an account exists for that email, a password reset link has been sent.");
         setFormMode("login");
         return;
       }
+      if (formMode === "resend") {
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email: email.trim(),
+          options: { emailRedirectTo: authRedirectUrl() },
+        });
+        if (error) throw error;
+        setNotice("If your account needs confirmation, a new confirmation email has been sent.");
+        setFormMode("login");
+        return;
+      }
       const result = formMode === "signup"
-        ? await supabase.auth.signUp({ email: email.trim(), password })
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirectUrl() } })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
       setPassword("");
@@ -218,8 +259,37 @@ export default function AccountShell() {
       flushSync(() => setMode("loading"));
       await activateAccount(result.data.session.user.id, result.data.session.user.email ?? "");
     } catch (error) {
-      const action = formMode === "signup" ? "create the account" : formMode === "forgot" ? "send the reset link" : "sign in";
+      const action = formMode === "signup" ? "create the account" : formMode === "forgot" ? "send the reset link" : formMode === "resend" ? "send the confirmation email" : "sign in";
       setNotice(`Could not ${action}: ${studioErrorMessage(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const userId = accountId.current;
+    if (!userId) {
+      setNotice("Your account session is unavailable. Sign in again.");
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const user = await changeEmailForUser(userId, newEmail.trim(), authRedirectUrl());
+      if (accountId.current !== userId || !engine.current) {
+        setNotice("The email update was requested for the original account, but the account session changed.");
+        return;
+      }
+      if (user?.email && user.email.toLowerCase() === newEmail.trim().toLowerCase()) {
+        setEmail(user.email);
+        setNotice("Email address updated.");
+      } else {
+        setNotice("Email change requested. Check your current and new email addresses for confirmation links.");
+      }
+      setNewEmail("");
+    } catch (error) {
+      setNotice(`Could not update email: ${studioErrorMessage(error)}`);
     } finally {
       setBusy(false);
     }
@@ -246,6 +316,8 @@ export default function AccountShell() {
       setNewPassword("");
       setConfirmPassword("");
       setShowPasswordChange(false);
+      setShowSettings(false);
+      setNewEmail("");
       if (!isRecovery) {
         setNotice(accountId.current === userId && engine.current
           ? "Password updated."
@@ -292,11 +364,14 @@ export default function AccountShell() {
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || data.session) throw error;
         recoveryId.current = null;
+        deletionId.current = null;
         const clearError = clearPasswordRecovery();
         setNotice(`Signed out on this device, but the server could not revoke the session: ${studioErrorMessage(error)}${clearError ? ` ${clearError}` : ""}`);
         setNewPassword("");
         setConfirmPassword("");
         setShowPasswordChange(false);
+        setShowSettings(false);
+        setNewEmail("");
         await activateGuest();
         return;
       }
@@ -315,13 +390,68 @@ export default function AccountShell() {
     }
   };
 
+  const submitDeletion = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const userId = deletionId.current ?? accountId.current;
+    if (!userId || deleteConfirmation !== "DELETE") {
+      setNotice("Enter DELETE to confirm account deletion.");
+      return;
+    }
+    deletionId.current = userId;
+    setBusy(true);
+    setNotice(null);
+    flushSync(() => setMode("deleting"));
+    const previous = engine.current;
+    engine.current = null;
+    accountId.current = null;
+    try {
+      if (previous) await previous.stop();
+      if (!navigator.locks) throw new Error("This browser cannot safely lock account storage.");
+      await navigator.locks.request(`cozy-island-studio.account.${userId}`, { ifAvailable: true }, async (lock) => {
+        if (!lock) throw new Error("Close other tabs using this account before retrying.");
+        await deleteAccount(userId, deletePassword);
+        await clearAccountLocalData(userId, () => {
+          setNotice("Account deleted. Close other tabs using this account so its images can be removed from this device.");
+        });
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session && data.session.user.id !== userId) {
+          throw new Error("The deleted account was removed from this device, but the signed-in account changed. Reopen the current account.");
+        }
+        if (data.session) {
+          const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+          if (signOutError) {
+            const { data: afterSignOut, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || afterSignOut.session) throw signOutError;
+          }
+        }
+        deletionId.current = null;
+        setDeletePassword("");
+        setDeleteConfirmation("");
+        setShowDelete(false);
+        setShowSettings(false);
+        setNotice("Your account and its synced data were deleted. Retained feedback and screenshots are no longer linked to your account.");
+        await activateGuest();
+      });
+    } catch (error) {
+      setDeletePassword("");
+      setNotice(`Account deletion could not be confirmed or finished: ${studioErrorMessage(error)} Retry or contact support.`);
+      setMode("deleting");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const resolveConflict = async (key: StudioDocumentKey, useDevice: boolean) => {
     const sync = engine.current;
     if (!sync) return;
     const warning = useDevice
       ? `Replace the account's latest ${documentLabel(key)} with this device's version?`
       : `Replace this device's unsynced ${documentLabel(key)} with the account's latest version?`;
-    if (!window.confirm(`${warning} This cannot be undone.`)) return;
+    const farmWarning = key === "farm_handbook" || key === "community_center" || key === "farm_scrapbook"
+      ? " Farm handbooks, checklists, and scrapbooks are linked. Choose consistent versions for any related conflicts so each farm's data remains accessible."
+      : "";
+    if (!window.confirm(`${warning} This cannot be undone.${farmWarning}`)) return;
     flushSync(() => setMode("loading"));
     try {
       await sync.resolveConflict(key, useDevice);
@@ -378,11 +508,12 @@ export default function AccountShell() {
     <>
       <section className="account-bar" aria-label="Account and sync">
         <div className="account-summary">
-          <strong>{mode === "account" ? `Signed in: ${email}` : mode === "recovery" ? "Password recovery" : "Guest mode"}</strong>
+          <strong>{mode === "account" ? `Signed in: ${email}` : mode === "recovery" ? "Password recovery" : mode === "deleting" ? "Account deletion" : "Guest mode"}</strong>
           <span role="status">
             {mode === "loading" ? "Opening your studio..." :
               mode === "blocked" ? "Account storage needs attention" :
               mode === "recovery" ? "Choose a new password" :
+              mode === "deleting" ? "Account deletion needs attention" :
               mode === "guest" ? "Data stays on this device" :
               status.conflicts.length ? "Sync conflict needs attention" :
               status.errors.length ? "Some changes have not synced" :
@@ -405,6 +536,9 @@ export default function AccountShell() {
               <button type="button" disabled={busy} onClick={() => { setShowPasswordChange((open) => !open); setNewPassword(""); setConfirmPassword(""); setNotice(null); }}>
                 {showPasswordChange ? "Close password form" : "Change password"}
               </button>
+              <button type="button" disabled={busy} onClick={() => { setShowSettings((open) => !open); setNewEmail(""); setNotice(null); }}>
+                {showSettings ? "Close account settings" : "Account settings"}
+              </button>
               <button type="button" disabled={busy} onClick={() => void signOut()}>Sign out</button>
             </>
           )}
@@ -418,21 +552,49 @@ export default function AccountShell() {
           {mode === "recovery" && (
             <button type="button" disabled={busy} onClick={() => void signOut()}>Cancel and sign out</button>
           )}
+          {mode === "deleting" && (
+            <button type="button" disabled={busy} onClick={() => void signOut()}>Sign out and continue as guest</button>
+          )}
         </div>
       </section>
       {showForm && mode === "guest" && (
         <form className="account-form" onSubmit={(event) => void submit(event)}>
-          <h2>{formMode === "login" ? "Sign in" : formMode === "signup" ? "Create an account" : "Reset your password"}</h2>
-          <p>{formMode === "forgot" ? "Enter your account email and we will send a password reset link." : "Keep using the studio as a guest, or sign in to sync your data across devices."}</p>
+          <h2>{formMode === "login" ? "Sign in" : formMode === "signup" ? "Create an account" : formMode === "forgot" ? "Reset your password" : "Resend confirmation email"}</h2>
+          <p>{formMode === "forgot" ? "Enter your account email and we will send a password reset link." : formMode === "resend" ? "Enter your account email to request a new confirmation link." : "Keep using the studio as a guest, or sign in to sync your data across devices."}</p>
           <label>Email <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-          {formMode !== "forgot" && <label>Password <input type="password" autoComplete={formMode === "login" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+          {(formMode === "login" || formMode === "signup") && <label>Password <input type="password" autoComplete={formMode === "login" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
           <div className="account-actions">
-            <button type="submit" disabled={busy}>{formMode === "login" ? "Sign in" : formMode === "signup" ? "Create account" : "Send reset link"}</button>
+            <button type="submit" disabled={busy}>{formMode === "login" ? "Sign in" : formMode === "signup" ? "Create account" : formMode === "forgot" ? "Send reset link" : "Send confirmation email"}</button>
             <button type="button" disabled={busy} onClick={() => { setFormMode(formMode === "login" ? "signup" : "login"); setPassword(""); setNotice(null); }}>
               {formMode === "login" ? "Create an account" : "Already have an account?"}
             </button>
             {formMode === "login" && <button type="button" disabled={busy} onClick={() => { setFormMode("forgot"); setPassword(""); setNotice(null); }}>Forgot password?</button>}
+            {formMode === "login" && <button type="button" disabled={busy} onClick={() => { setFormMode("resend"); setPassword(""); setNotice(null); }}>Resend confirmation email</button>}
           </div>
+        </form>
+      )}
+      {mode === "account" && showSettings && (
+        <section className="account-form">
+          <h2>Account settings</h2>
+          <form onSubmit={(event) => void submitEmail(event)}>
+            <p>Update your account email. Confirmation links may be sent to both addresses.</p>
+            <label>New email <input type="email" autoComplete="email" required value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+            <div className="account-actions"><button type="submit" disabled={busy}>Update email</button></div>
+          </form>
+          {accountDeletionEnabled && (
+            <button type="button" disabled={busy} onClick={() => { setShowDelete((open) => !open); setDeletePassword(""); setDeleteConfirmation(""); setNotice(null); }}>
+              {showDelete ? "Close deletion form" : "Delete My Account"}
+            </button>
+          )}
+        </section>
+      )}
+      {accountDeletionEnabled && ((mode === "account" && showSettings && showDelete) || mode === "deleting") && (
+        <form className="account-form" onSubmit={(event) => void submitDeletion(event)}>
+          <h2>Delete My Account</h2>
+          <p>This permanently deletes your account and synced studio data. Feedback and its public screenshots are retained without your account link. Guest data on this device is not removed; cached data on other devices cannot be removed remotely.</p>
+          <label>Current password <input type="password" autoComplete="current-password" required value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} /></label>
+          <label>Type DELETE to confirm <input required value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} /></label>
+          <div className="account-actions"><button type="submit" disabled={busy}>{busy ? "Deleting account..." : "Permanently delete account"}</button></div>
         </form>
       )}
       {(mode === "recovery" || (mode === "account" && showPasswordChange)) && (
@@ -450,7 +612,7 @@ export default function AccountShell() {
       {mode === "account" && (
         <details className="account-storage-info">
           <summary>About account storage</summary>
-          <p>Account data remains in this browser after sign-out. Removed or replaced images may remain in private cloud storage. Account deletion is not available in the app.</p>
+          <p>Account data remains in this browser after sign-out. Removed or replaced images may remain in private cloud storage.{!accountDeletionEnabled && " Account deletion is not available in the app."}</p>
         </details>
       )}
       {mode === "account" && status.errors.map((error) => <p className="account-notice" role="alert" key={error}>{error}</p>)}

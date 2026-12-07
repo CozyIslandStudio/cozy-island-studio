@@ -11,7 +11,7 @@ let sequence = 0;
 
 async function setup(session) {
   const clients = [];
-  globalThis.window = { location: { hash: "" } };
+  globalThis.window = { location: { hash: "", href: "https://example.test/studio?return=other#section" } };
   globalThis.feedbackTestEnv = { VITE_SUPABASE_URL: "https://example.test", VITE_SUPABASE_ANON_KEY: "anon" };
   globalThis.feedbackTestHarness = {
     createClient: (_url, _key, options) => {
@@ -31,6 +31,11 @@ test("guest feedback uses the anonymous client even if an account session exists
   const { supabase, clients } = await setup({ user: { id: "account-a" }, access_token: "account-token" });
   supabase.createFeedbackClient(null);
   assert.equal(await clients[0].accessToken(), null);
+});
+
+test("email redirects return to the current app without query or fragment", async () => {
+  const { supabase } = await setup(null);
+  assert.equal(supabase.authRedirectUrl(), "https://example.test/studio");
 });
 
 test("account feedback uses only the intended account session", async () => {

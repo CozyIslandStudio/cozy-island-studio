@@ -243,6 +243,84 @@ button.studio-home-card:hover {
   margin: 0 auto;
 }
 
+.farm-switcher {
+  padding: 20px;
+  color: #4a5847;
+  background: #fffefa;
+  border: 1px solid #e4e9dc;
+  border-radius: 14px;
+}
+
+.farm-switcher h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.farm-switcher p {
+  color: #6f786b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.farm-switcher-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.farm-switcher-list button,
+.farm-switcher-create button {
+  padding: 9px 12px;
+  color: #3d563b;
+  background: #f6f9f2;
+  border: 1px solid #cbd9c1;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.farm-switcher-list button[aria-pressed="true"] {
+  background: #e7eee0;
+  border-color: #91a77e;
+}
+
+.farm-switcher-list button span {
+  display: block;
+  color: #6f786b;
+  font-size: 11px;
+}
+
+.farm-switcher-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.farm-switcher-create label {
+  display: grid;
+  min-width: 180px;
+  flex: 1;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.farm-switcher-create input {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #cbd9c1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.farm-switcher-create button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .landing-content h1 {
   margin: 0 0 22px;
   overflow-wrap: anywhere;

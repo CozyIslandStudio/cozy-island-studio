@@ -14,6 +14,7 @@ function createStorage() {
   return {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
   };
 }
 
@@ -70,4 +71,62 @@ test("a stopped account cannot clear another account's active change handler", (
   assert.deepEqual(calls, ["new", "new"]);
   assert.equal(window.localStorage.getItem(storage.scopedName(storage.localKeys.island_versions, "account-b")), "[]");
   storage.clearStorageAccount(newHandler);
+});
+
+test("account cache cleanup preserves guest and other account data", async () => {
+  const localStorage = createStorage();
+  const deletedDatabases = [];
+  globalThis.window = {
+    localStorage,
+    indexedDB: {
+      deleteDatabase(name) {
+        deletedDatabases.push(name);
+        const request = {};
+        queueMicrotask(() => request.onsuccess());
+        return request;
+      },
+    },
+  };
+  const base = storage.localKeys.farm_handbook;
+  for (const account of [null, "account-a", "account-b"]) {
+    localStorage.setItem(storage.scopedName(base, account), "saved");
+    localStorage.setItem(storage.scopedName("cozy-island-studio.sync-state.farm_handbook", account), "state");
+  }
+  await storage.clearAccountLocalData("account-a", () => assert.fail("unexpected blocked database"));
+  assert.equal(localStorage.getItem(storage.scopedName(base, "account-a")), null);
+  assert.equal(localStorage.getItem(storage.scopedName("cozy-island-studio.sync-state.farm_handbook", "account-a")), null);
+  assert.equal(localStorage.getItem(base), "saved");
+  assert.equal(localStorage.getItem(storage.scopedName(base, "account-b")), "saved");
+  assert.equal(localStorage.getItem("cozy-island-studio.sync-state.farm_handbook"), "state");
+  assert.deepEqual(deletedDatabases.sort(), Object.values(storage.imageStores)
+    .map(({ database }) => storage.scopedName(database, "account-a")).sort());
+});
+
+test("account cache cleanup waits for blocked image databases to close", async () => {
+  let blocked = 0;
+  let firstRequest;
+  let completed = false;
+  globalThis.window = {
+    localStorage: createStorage(),
+    indexedDB: {
+      deleteDatabase() {
+        const request = {};
+        if (!firstRequest) {
+          firstRequest = request;
+          queueMicrotask(() => request.onblocked());
+        } else {
+          queueMicrotask(() => request.onsuccess());
+        }
+        return request;
+      },
+    },
+  };
+  const cleanup = storage.clearAccountLocalData("account-a", () => { blocked += 1; })
+    .then(() => { completed = true; });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(blocked, 1);
+  assert.equal(completed, false);
+  firstRequest.onsuccess();
+  await cleanup;
+  assert.equal(completed, true);
 });

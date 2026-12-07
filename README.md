@@ -105,6 +105,10 @@ optional email/password account, island and farm data, the current draft, and
 images also sync across devices. The account bar reports whether changes are
 pending, synced, or need attention.
 
+On the farm home page, create and select named farms. Each farm keeps its own
+handbook, Community Center checklist, and scrapbook, and changes save
+automatically. Existing farm data remains with the original farm.
+
 Opening a saved version or starting a new island replaces the current design
 after confirmation when it has unsaved changes. Reset Island always asks for
 confirmation, clears the current design, and keeps saved versions available
@@ -120,10 +124,18 @@ feedback tables or bucket. Review the migration and back up the project before
 running it once in the Supabase SQL Editor. Do not put service-role keys or
 database passwords in client code.
 
-Enable email/password authentication in Supabase and configure the site URL
-and email confirmation redirects for the deployed app. Set `VITE_SUPABASE_URL`
-and `VITE_SUPABASE_ANON_KEY` to the project's public URL and publishable/anon
-key. Signup may require email confirmation before the user can sign in.
+Enable email/password authentication in Supabase. In Auth URL Configuration,
+set the Site URL to the deployed app instead of localhost, and add the deployed
+app's URL (origin and pathname) to Redirect URLs. Signup, confirmation resends,
+email changes, and password resets return to the current app URL; it must be
+allowed there. If email templates are customized, ensure their confirmation
+links honor the requested redirect. Existing emails pointing to localhost must
+be replaced using Resend confirmation email.
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the project's public
+URL and publishable/anon key. Signup may require email confirmation before
+the user can sign in. Email changes may require confirmation from both the
+old and new addresses, depending on Supabase Auth settings.
 
 Run [`20261206230000_attribute_feedback_to_accounts.sql`](supabase/migrations/20261206230000_attribute_feedback_to_accounts.sql)
 before deploying account-linked feedback. Signed-in submissions record the
@@ -136,9 +148,11 @@ Supabase Auth's Redirect URLs. Users can request a reset link from the sign-in
 form or change their password while signed in. Reset links open the app to set
 a new password; they must be used before they expire.
 
-On the first sign-in on a device, the app asks separately before importing each
-kind of guest data. Importing over an existing account section replaces that
-section only after confirmation; the original guest data remains on the device.
+On the first sign-in on a device, the app asks before importing guest data.
+Farm handbooks, Community Center checklists, and farm scrapbooks are imported
+together; other sections can be imported separately. Importing over an existing
+account section replaces it only after confirmation; the original guest data
+remains on the device.
 Account caches are separate from guest data and other accounts. An account can
 be open in only one tab per browser, using the browser's Web Locks API.
 
@@ -153,10 +167,34 @@ remain in the browser after sign-out, including any unsynced changes.
 
 Images use private objects under `<user-id>/...` in
 `cozy-studio-user-images`, with metadata and paths in the account documents.
-Removed or replaced images may remain as private, unreferenced objects to avoid
-breaking concurrent edits. Account deletion is not implemented in the app;
-when deleting an account, remove all of its image objects through the Storage
-API as well as deleting the account.
+Removed or replaced images may remain as private, unreferenced objects until
+account deletion.
+
+### Account deletion setup
+
+Before enabling deletion, back up the project and run
+[`20261207000000_prepare_account_deletion.sql`](supabase/migrations/20261207000000_prepare_account_deletion.sql)
+after the storage and feedback migrations. Deploy
+[`delete-account/index.ts`](supabase/functions/delete-account/index.ts) as an
+Edge Function named `account-deletion` with JWT verification enabled. Supabase
+provides its server-only service role key to the function; never expose that key
+to the browser. Confirm the deployment and deletion flow in a separate test
+project before configuring production.
+
+Set `VITE_ACCOUNT_DELETION_ENABLED=true` only after deploying the migration and
+function. If the deployed function has a different URL slug, set
+`VITE_ACCOUNT_DELETION_FUNCTION` to that slug. Otherwise the app uses
+`account-deletion`. A missing or misconfigured service blocks account access
+while deletion is enabled so an incomplete deletion cannot restart sync.
+
+Deletion requires the current password and an explicit confirmation. It removes
+the Auth account, synced documents, private images including orphaned images,
+and this device's account cache. Guest data is preserved; caches on other devices
+must be cleared separately. Feedback and its public screenshots are retained,
+and account links are removed. A failed operation remains pending and can be
+retried; an interrupted server operation may take up to 15 minutes to unlock.
+For unrecognized storage objects or feedback image paths, contact support rather
+than deleting them manually.
 
 ## Development
 

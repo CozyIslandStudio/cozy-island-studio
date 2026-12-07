@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 const pages = [
   { id: "terms", title: "Terms of Use" },
   { id: "privacy", title: "Privacy Policy" },
+  { id: "privacy-rights", title: "Privacy Rights (GDPR & CCPA)" },
   { id: "copyright", title: "Copyright & Intellectual Property Notice" },
   { id: "fan-content", title: "Game Disclaimer / Fan Content Policy" },
   { id: "contact", title: "Contact & DMCA Notice" },
@@ -30,7 +31,7 @@ function LegalFooter() {
   return (
     <footer className="studio-home-footer">
       <nav aria-label="Legal and contact">
-        {pages.map((page) => <a key={page.id} href={`#legal/${page.id}`}>{page.title}</a>)}
+        {pages.filter((page) => page.id !== "privacy-rights").map((page) => <a key={page.id} href={`#legal/${page.id}`}>{page.title}</a>)}
       </nav>
       <p>© 2026 Cozy Island Studio. Animal Crossing and Stardew Valley are trademarks and properties of their respective owners. Cozy Island Studio is an independent fan-made companion application.</p>
     </footer>
@@ -41,7 +42,9 @@ function LegalPage({ page, onOpenFeedback }: { page: LegalPageId; onOpenFeedback
   return (
     <section className="legal-page">
       <article className="legal-content">
-        <a className="legal-back" href="#">← Back to studio home</a>
+        <a className="legal-back" href={page === "privacy-rights" ? "#legal/privacy" : "#"}>
+          ← {page === "privacy-rights" ? "Back to Privacy Policy" : "Back to studio home"}
+        </a>
         {page === "terms" && (
           <>
             <h1>Terms of Use</h1>
@@ -92,6 +95,8 @@ function LegalPage({ page, onOpenFeedback }: { page: LegalPageId; onOpenFeedback
             <p>Reasonable measures are taken to protect user information; however, no online service can guarantee absolute security.</p>
             <h2>Children&apos;s Privacy</h2>
             <p>Cozy Island Studio is not directed toward children under 13 years of age. We do not knowingly collect personal information from children.</p>
+            <h2>Privacy Rights (GDPR &amp; CCPA)</h2>
+            <p>Cozy Island Studio is committed to respecting user privacy and complying with applicable data protection laws, including the General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA/CPRA), where applicable. <a href="#legal/privacy-rights">Read about your privacy rights.</a></p>
             <h2>Your Rights &amp; Data Deletion</h2>
             <p>You are always in control of your information.</p>
             <h3>Accessing Your Data</h3>
@@ -114,6 +119,40 @@ function LegalPage({ page, onOpenFeedback }: { page: LegalPageId; onOpenFeedback
             <p>We will review and respond to requests within a reasonable timeframe.</p>
             <h2>Contact</h2>
             <p>Questions regarding this Privacy Policy may be submitted through the Contact or Feedback section of the application.</p>
+          </>
+        )}
+        {page === "privacy-rights" && (
+          <>
+            <h1>Privacy Rights (GDPR &amp; CCPA)</h1>
+            <p>Depending on your location, you may have additional rights regarding your personal information.</p>
+            <h2>European Economic Area (GDPR)</h2>
+            <p>If you are located in the European Economic Area (EEA), United Kingdom, or other regions with similar privacy laws, you may have the right to:</p>
+            <ul>
+              <li>Request access to the personal data we hold about you.</li>
+              <li>Request correction of inaccurate or incomplete information.</li>
+              <li>Request deletion of your personal data (&quot;Right to be Forgotten&quot;).</li>
+              <li>Request restriction of processing under certain circumstances.</li>
+              <li>Object to the processing of your personal data.</li>
+              <li>Request a copy of your data in a portable format where technically feasible.</li>
+              <li>Withdraw consent for processing when processing is based on consent.</li>
+            </ul>
+            <h2>California Residents (CCPA/CPRA)</h2>
+            <p>If you are a California resident, you may have the right to:</p>
+            <ul>
+              <li>Know what personal information has been collected about you.</li>
+              <li>Request access to the personal information we hold.</li>
+              <li>Request deletion of personal information, subject to legal exceptions.</li>
+              <li>Request correction of inaccurate personal information.</li>
+              <li>Be free from discrimination for exercising your privacy rights.</li>
+            </ul>
+            <h2>Sale or Sharing of Information</h2>
+            <p>Cozy Island Studio does not sell, rent, trade, or share personal information with third parties for advertising or marketing purposes.</p>
+            <h2>Exercising Your Rights</h2>
+            <p>To exercise any privacy rights described in this policy, submit a request through the <a href="#legal/contact">Contact or Feedback section</a> of Cozy Island Studio.</p>
+            <p>We may need to verify your identity before processing certain requests to protect the security of user accounts and information.</p>
+            <p>We will respond to requests within the timeframes required by applicable law.</p>
+            <h2>Complaints</h2>
+            <p>If you believe your privacy rights have been violated, you may have the right to file a complaint with your local data protection authority or regulatory agency.</p>
           </>
         )}
         {page === "copyright" && (

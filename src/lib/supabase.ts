@@ -11,6 +11,15 @@ export const authRedirectError =
   redirectParameters.get("error_description") ??
   redirectParameters.get("error_code") ??
   redirectParameters.get("error");
+export const isSignupConfirmation =
+  redirectParameters.get("type") === "signup" && redirectParameters.has("access_token");
+
+export function authRedirectUrl() {
+  const redirect = new URL(window.location.href);
+  redirect.search = "";
+  redirect.hash = "";
+  return redirect.toString();
+}
 
 export const supabase =
   createClient(

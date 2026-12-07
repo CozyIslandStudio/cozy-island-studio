@@ -40,9 +40,13 @@
   cursor: pointer;
 }
 
-.account-form {
+.account-form,
+.account-form form {
   display: grid;
   gap: 0.7rem;
+}
+
+.account-form {
   max-width: 32rem;
   padding: 1rem;
 }

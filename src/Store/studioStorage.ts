@@ -78,6 +78,27 @@ export function writeStudioValue(key: StudioDocumentKey, value: string) {
   finishStudioChange(key);
 }
 
+export async function clearAccountLocalData(account: string, onBlocked: () => void): Promise<void> {
+  const keys = [
+    ...Object.values(localKeys),
+    ...documentKeys.map((key) => `cozy-island-studio.sync-state.${key}`),
+    "cozy-island-studio.farm-import-pending.v1",
+    "cozy-island-studio.import-prompted.v1",
+  ];
+  for (const key of keys) {
+    window.localStorage.removeItem(scopedName(key, account));
+  }
+
+  for (const config of Object.values(imageStores)) {
+    await new Promise<void>((resolve, reject) => {
+      const request = window.indexedDB.deleteDatabase(scopedName(config.database, account));
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error ?? new Error("Could not remove account image storage."));
+      request.onblocked = onBlocked;
+    });
+  }
+}
+
 export type ImageRecord = { id: string; image: Blob; [key: string]: unknown };
 
 export async function readImageRecords(

@@ -30,6 +30,7 @@ type DocumentState = {
   generation: number;
   dirty: boolean;
   importing: boolean;
+  importingEmpty: boolean;
 };
 
 type CloudDocument = { revision: number; content: CloudContent };
@@ -50,6 +51,7 @@ const labels: Record<StudioDocumentKey, string> = {
   island_scrapbook: "Island Scrapbook",
   farm_scrapbook: "Farm Scrapbook",
 };
+const farmKeys: StudioDocumentKey[] = ["farm_handbook", "community_center", "farm_scrapbook"];
 
 export function documentLabel(key: StudioDocumentKey) {
   return labels[key];
@@ -115,7 +117,7 @@ function parseContent(
 }
 
 function emptyState(): DocumentState {
-  return { revision: 0, generation: 0, dirty: false, importing: false };
+  return { revision: 0, generation: 0, dirty: false, importing: false, importingEmpty: false };
 }
 
 export class StudioSync {
@@ -168,7 +170,8 @@ export class StudioSync {
       !isRecord(value) || !Number.isSafeInteger(value.revision) ||
       Number(value.revision) < 0 || !Number.isSafeInteger(value.generation) ||
       Number(value.generation) < 0 || typeof value.dirty !== "boolean" ||
-      typeof value.importing !== "boolean"
+      typeof value.importing !== "boolean" ||
+      ("importingEmpty" in value && typeof value.importingEmpty !== "boolean")
     ) {
       throw new Error(`The local sync state for ${labels[key]} is invalid.`);
     }
@@ -177,6 +180,7 @@ export class StudioSync {
       generation: Number(value.generation),
       dirty: value.dirty,
       importing: value.importing,
+      importingEmpty: "importingEmpty" in value && value.importingEmpty === true,
     };
   }
 
@@ -281,20 +285,23 @@ export class StudioSync {
       revision: document?.revision ?? 0,
       dirty: false,
       importing: false,
+      importingEmpty: false,
     });
   }
 
-  private async importGuest(key: StudioDocumentKey) {
+  private async importGuest(key: StudioDocumentKey, allowEmpty = false) {
     const name = localKeys[key];
     const value = name ? window.localStorage.getItem(name) : null;
     const images = await readImageRecords(key, null);
     this.ensureActive();
-    if (value === null && images.length === 0) return false;
+    const empty = value === null && images.length === 0;
+    if (empty && !allowEmpty) return false;
     const current = this.states.get(key) ?? emptyState();
     this.saveState(key, {
       ...current,
       dirty: true,
       importing: true,
+      importingEmpty: empty,
       generation: current.generation + 1,
     });
     await replaceImageRecords(key, this.userId, images);
@@ -306,7 +313,7 @@ export class StudioSync {
     }
     const imported = this.states.get(key);
     if (!imported) throw new Error("Import state is missing.");
-    this.saveState(key, { ...imported, importing: false });
+    this.saveState(key, { ...imported, importing: false, importingEmpty: false });
     return true;
   }
 
@@ -330,7 +337,7 @@ export class StudioSync {
       const state = this.loadState(key);
       this.states.set(key, state);
       const document = documents.get(key);
-      if (state.importing && !await this.importGuest(key)) {
+      if (state.importing && !await this.importGuest(key, state.importingEmpty)) {
         throw new Error(`The guest ${labels[key]} needed to finish an import is no longer available.`);
       }
       const latest = this.states.get(key);
@@ -342,10 +349,61 @@ export class StudioSync {
       }
     }
 
+    const farmImportKey = scopedName("cozy-island-studio.farm-import-pending.v1", this.userId);
+    const guestFarmPresence = async () => {
+      const presence: boolean[] = [];
+      for (const key of farmKeys) {
+        const name = localKeys[key];
+        const value = name ? window.localStorage.getItem(name) : null;
+        const images = await readImageRecords(key, null);
+        this.ensureActive();
+        presence.push(value !== null || images.length > 0);
+      }
+      return presence;
+    };
+    const finishFarmImport = async (expected: boolean[]) => {
+      if (farmKeys.some((key) => this.conflicts.has(key))) {
+        throw new Error("The interrupted farm import cannot continue because account farm data changed on another device.");
+      }
+      const current = await guestFarmPresence();
+      if (current.some((present, index) => present !== expected[index])) {
+        throw new Error("The guest farm data changed before its import could finish. Restore the original guest data before retrying.");
+      }
+      for (let index = 0; index < farmKeys.length; index += 1) {
+        if (!await this.importGuest(farmKeys[index], !expected[index])) {
+          throw new Error(`The guest ${labels[farmKeys[index]]} needed to finish an import is no longer available.`);
+        }
+      }
+      window.localStorage.removeItem(farmImportKey);
+    };
+    const pendingFarmImport = window.localStorage.getItem(farmImportKey);
+    if (pendingFarmImport !== null) {
+      const pending: unknown = JSON.parse(pendingFarmImport);
+      if (!isRecord(pending) || pending.schemaVersion !== 1 || !Array.isArray(pending.hasData) ||
+        pending.hasData.length !== farmKeys.length || !pending.hasData.every((value: unknown) => typeof value === "boolean")) {
+        throw new Error("The farm import state is invalid.");
+      }
+      await finishFarmImport(pending.hasData);
+    }
+
     const promptKey = scopedName("cozy-island-studio.import-prompted.v1", this.userId);
     if (window.localStorage.getItem(promptKey) !== "yes") {
       let skippedPending = false;
       for (const key of documentKeys) {
+        if (key === "community_center" || key === "farm_scrapbook") continue;
+        if (key === "farm_handbook") {
+          const presence = await guestFarmPresence();
+          if (!presence.some(Boolean)) continue;
+          if (farmKeys.some((farmKey) => this.states.get(farmKey)?.dirty)) {
+            skippedPending = true;
+            continue;
+          }
+          if (window.confirm("Import this device's guest farms, Community Center checklists, and farm scrapbooks together? This replaces all three account sections, including sections that are empty on this device. Guest data stays on this device.")) {
+            window.localStorage.setItem(farmImportKey, JSON.stringify({ schemaVersion: 1, hasData: presence }));
+            await finishFarmImport(presence);
+          }
+          continue;
+        }
         const name = localKeys[key];
         const guestValue = name ? window.localStorage.getItem(name) : null;
         const guestImages = await readImageRecords(key, null);

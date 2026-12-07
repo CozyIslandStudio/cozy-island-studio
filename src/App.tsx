@@ -73,7 +73,7 @@ import {
 } from "./Store/islandVersionStorage";
 import { readSavedIslandName } from "./Store/islandLoreStorage";
 import { readIslandDraft, saveIslandDraft } from "./Store/islandDraftStorage";
-import { readFarmHandbook } from "./Store/farmHandbookStorage";
+import { emptyFarmHandbook, readFarmHandbooks, saveFarmHandbooks } from "./Store/farmHandbookStorage";
 import {
   getObjectPlacementLimit,
   objectPlacementLimits,
@@ -515,16 +515,58 @@ function FarmHomePage({
   onOpenHandbook: () => void;
   onOpenScrapbook: () => void;
 }) {
-  const [nameState] = useState(() => {
+  const [farmState, setFarmState] = useState(() => {
     try {
-      return { name: readFarmHandbook().farmName.trim() || "My Farm", error: null };
+      return { collection: readFarmHandbooks(), error: null as string | null };
     } catch (error) {
       return {
-        name: "Farm name unavailable",
-        error: `Farm name could not be loaded: ${error instanceof Error ? error.message : "device storage is unavailable."}`,
+        collection: null,
+        error: `Farms could not be loaded: ${error instanceof Error ? error.message : "device storage is unavailable."}`,
       };
     }
   });
+  const [newFarmName, setNewFarmName] = useState("");
+  const collection = farmState.collection;
+  const activeFarm = collection?.farms.find((farm) => farm.id === collection.activeFarmId);
+  const farmName = activeFarm?.handbook.farmName.trim() || "My Farm";
+  const duplicateFarmName = collection?.farms.some((farm) =>
+    (farm.handbook.farmName.trim() || "My Farm").toLowerCase() === newFarmName.trim().toLowerCase(),
+  ) ?? false;
+
+  const selectFarm = (id: string) => {
+    try {
+      const current = readFarmHandbooks();
+      if (!current.farms.some((farm) => farm.id === id)) throw new Error("That farm no longer exists.");
+      const next = { ...current, activeFarmId: id };
+      saveFarmHandbooks(next);
+      setFarmState({ collection: next, error: null });
+    } catch (error) {
+      setFarmState((current) => ({ ...current, error: `Farm could not be opened: ${error instanceof Error ? error.message : "device storage is unavailable."}` }));
+    }
+  };
+
+  const createFarm = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = newFarmName.trim();
+    if (!name) return;
+    try {
+      const current = readFarmHandbooks();
+      if (current.farms.some((farm) => (farm.handbook.farmName.trim() || "My Farm").toLowerCase() === name.toLowerCase())) {
+        throw new Error("A farm with this name already exists.");
+      }
+      const id = crypto.randomUUID();
+      const next = {
+        ...current,
+        activeFarmId: id,
+        farms: [...current.farms, { id, handbook: emptyFarmHandbook(name) }],
+      };
+      saveFarmHandbooks(next);
+      setFarmState({ collection: next, error: null });
+      setNewFarmName("");
+    } catch (error) {
+      setFarmState((current) => ({ ...current, error: `Farm could not be created: ${error instanceof Error ? error.message : "device storage is unavailable."}` }));
+    }
+  };
   const destinations = [
     { label: "Farm Designer", Icon: Map, onClick: undefined },
     { label: "Farm Handbook", Icon: BookOpen, onClick: onOpenHandbook },
@@ -539,8 +581,8 @@ function FarmHomePage({
             <ArrowLeft size={15} aria-hidden="true" />
             <span>Cozy Island Studio home</span>
           </button>
-          <h1>{nameState.name}</h1>
-          {nameState.error && <p className="landing-error" role="alert">{nameState.error}</p>}
+          <h1>{collection ? farmName : "Farm name unavailable"}</h1>
+          {farmState.error && <p className="landing-error" role="alert">{farmState.error}</p>}
           <nav className="landing-navigation" aria-label="Choose a farm page">
             {destinations.map(({ label, Icon, onClick }) => (
               <button
@@ -562,6 +604,28 @@ function FarmHomePage({
             ))}
           </nav>
         </div>
+        {collection && (
+          <section className="farm-switcher" aria-labelledby="farm-switcher-title">
+            <h2 id="farm-switcher-title">Your farms</h2>
+            <p>Each farm has its own handbook, Community Center checklist, and scrapbook. Changes save automatically.</p>
+            <div className="farm-switcher-list">
+              {collection.farms.map((farm) => (
+                <button key={farm.id} type="button" aria-pressed={farm.id === collection.activeFarmId} onClick={() => selectFarm(farm.id)}>
+                  {farm.handbook.farmName.trim() || "My Farm"}
+                  {farm.id === collection.activeFarmId && <span>Current farm</span>}
+                </button>
+              ))}
+            </div>
+            <form className="farm-switcher-create" onSubmit={createFarm}>
+              <label>
+                <span>New farm name</span>
+                <input value={newFarmName} onChange={(event) => setNewFarmName(event.target.value)} placeholder="Name your farm" maxLength={120} />
+              </label>
+              <button type="submit" disabled={!newFarmName.trim() || duplicateFarmName}>Create farm</button>
+            </form>
+            {newFarmName.trim() && duplicateFarmName && <p role="alert">A farm with this name already exists.</p>}
+          </section>
+        )}
         <article className="welcome-letter" aria-labelledby="farm-welcome-letter-title">
           <h2 id="farm-welcome-letter-title">✦ A Letter from Grandpa ✦</h2>
           <div className="welcome-letter-body">

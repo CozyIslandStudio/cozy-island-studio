@@ -36,11 +36,11 @@ export function clearPasswordRecovery(): string | null {
   return storageError;
 }
 
-export async function changePasswordForUser(userId: string, password: string) {
+async function verifiedAuthClient(userId: string) {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   if (!data.session || data.session.user.id !== userId) {
-    throw new Error("The account session changed. Sign in again before changing your password.");
+    throw new Error("The account session changed. Sign in again before updating your account.");
   }
 
   const client = createPasswordClient();
@@ -52,6 +52,18 @@ export async function changePasswordForUser(userId: string, password: string) {
   if (!scoped.session || scoped.session.user.id !== userId) {
     throw new Error("The account session could not be verified.");
   }
+  return client;
+}
+
+export async function changePasswordForUser(userId: string, password: string) {
+  const client = await verifiedAuthClient(userId);
   const { error: updateError } = await client.auth.updateUser({ password });
   if (updateError) throw updateError;
+}
+
+export async function changeEmailForUser(userId: string, email: string, redirectTo: string) {
+  const client = await verifiedAuthClient(userId);
+  const { data, error } = await client.auth.updateUser({ email }, { emailRedirectTo: redirectTo });
+  if (error) throw error;
+  return data.user;
 }

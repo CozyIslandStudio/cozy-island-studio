@@ -3,6 +3,7 @@ import type { ChangeEvent } from "react";
 import { ImagePlus, Images, Save, Trash2 } from "lucide-react";
 import "./IslandScrapbookPage.css";
 import { beginStudioChange, finishStudioChange, scopedName } from "../Store/studioStorage";
+import { legacyFarmId, readFarmHandbooks } from "../Store/farmHandbookStorage";
 
 type ScrapbookEntry = {
   id: string;
@@ -10,6 +11,7 @@ type ScrapbookEntry = {
   title: string;
   tagline: string;
   createdAt: number;
+  farmId?: string;
 };
 
 type ScrapbookKind = "island" | "farm";
@@ -48,7 +50,8 @@ function isScrapbookEntryArray(value: unknown): value is ScrapbookEntry[] {
         typeof entry.tagline === "string" &&
         "createdAt" in entry &&
         typeof entry.createdAt === "number" &&
-        Number.isFinite(entry.createdAt),
+        Number.isFinite(entry.createdAt) &&
+        (!("farmId" in entry) || (typeof entry.farmId === "string" && entry.farmId.length > 0)),
     )
   );
 }
@@ -280,6 +283,13 @@ function ScrapbookCard({
 }
 
 export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
+  const [farm] = useState(() => {
+    try {
+      return { id: kind === "farm" ? readFarmHandbooks().activeFarmId : null, error: null };
+    } catch (error) {
+      return { id: null, error: getErrorMessage(error, "The current farm is unavailable.") };
+    }
+  });
   const [database, setDatabase] = useState<IDBDatabase | null>(null);
   const [entries, setEntries] = useState<ScrapbookEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -293,6 +303,14 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
     let isActive = true;
     let openedDatabase: IDBDatabase | null = null;
 
+    if (farm.error) {
+      const frame = window.requestAnimationFrame(() => {
+        setStorageError(`The scrapbook could not be opened: ${farm.error}`);
+        setSaveStatus("Storage needs attention");
+        setIsLoading(false);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
     void openScrapbookDatabase(kind)
       .then(async (opened) => {
         openedDatabase = opened;
@@ -302,7 +320,9 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
           return;
         }
         setDatabase(opened);
-        setEntries(savedEntries.sort((first, second) => second.createdAt - first.createdAt));
+        setEntries(savedEntries
+          .filter((entry) => kind !== "farm" || (entry.farmId ?? legacyFarmId) === farm.id)
+          .sort((first, second) => second.createdAt - first.createdAt));
         setSaveStatus("Saved on this device");
         setIsLoading(false);
       })
@@ -320,7 +340,7 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
       isActive = false;
       openedDatabase?.close();
     };
-  }, [kind]);
+  }, [kind, farm]);
 
   const uploadImages = async (files: File[]) => {
     if (files.length === 0) return;
@@ -344,6 +364,7 @@ export default function IslandScrapbookPage({ kind }: { kind: ScrapbookKind }) {
       title: file.name.replace(/\.[^.]+$/, ""),
       tagline: "",
       createdAt: createdAt + index,
+      ...(kind === "farm" && farm.id ? { farmId: farm.id } : {}),
     }));
     const revision = ++writeRevision.current;
     setStorageError(null);

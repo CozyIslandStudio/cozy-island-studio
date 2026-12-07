@@ -34,9 +34,9 @@ async function setup({ currentId = "account-a", verifiedId = "account-a", update
           calls.push(["setSession", tokens]);
           return { data: { session: verifiedId && { user: { id: verifiedId } } }, error: null };
         },
-        updateUser: async (attributes) => {
-          calls.push(["updateUser", attributes]);
-          return { error: updateError };
+        updateUser: async (attributes, options) => {
+          calls.push(options ? ["updateUser", attributes, options] : ["updateUser", attributes]);
+          return { data: { user: { id: verifiedId, email: "old@example.test" } }, error: updateError };
         },
       },
     }),
@@ -56,6 +56,21 @@ test("recovery state is recorded for the recovering user and cleared", async () 
   assert.equal(values.get("cozy-island-studio.password-recovery.v1"), "account-a");
   assert.equal(recovery.clearPasswordRecovery(), null);
   assert.equal(values.size, 0);
+});
+
+test("email updates use the verified account and send the confirmation redirect", async () => {
+  const success = await setup();
+  await success.recovery.changeEmailForUser("account-a", "new@example.test", "https://example.test/");
+  assert.deepEqual(success.calls[1], [
+    "updateUser",
+    { email: "new@example.test" },
+    { emailRedirectTo: "https://example.test/" },
+  ]);
+  const switched = await setup({ currentId: "account-b" });
+  await assert.rejects(switched.recovery.changeEmailForUser("account-a", "new@example.test", "https://example.test/"), /session changed/);
+  assert.deepEqual(switched.calls, []);
+  const rejected = await setup({ updateError: new Error("email rejected") });
+  await assert.rejects(rejected.recovery.changeEmailForUser("account-a", "new@example.test", "https://example.test/"), /email rejected/);
 });
 
 test("recovery reports when its state cannot be saved or cleared", async () => {
